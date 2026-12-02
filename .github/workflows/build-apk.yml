@@ -1,4 +1,4 @@
-name: Publier Budget Dream (web iPhone)
+ame: Publier Budget Dream (web iPhone)
 
 on:
   push:
@@ -43,7 +43,10 @@ jobs:
 
       - name: Titre Budget Dream
         working-directory: ${{ env.PROJ }}
-        run: sed -i 's|<title>budget_dream_app</title>|<title>Budget Dream</title>|' web/index.html || true
+        run: |
+          sed -i 's|<title>budget_dream_app</title>|<title>Budget Dream</title>|' web/index.html || true
+          sed -i 's|name="apple-mobile-web-app-title" content="budget_dream_app"|name="apple-mobile-web-app-title" content="Budget Dream"|' web/index.html || true
+          sed -i 's|content="A new Flutter project."|content="Budget Dream — optimisez vos courses selon votre budget."|' web/index.html || true
 
       - uses: actions/configure-pages@v5
 
