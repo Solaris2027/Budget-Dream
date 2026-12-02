@@ -1,214 +1,626 @@
-# Budget Dream — Starter Kit V3 💫
+import 'dart:math' as math;
 
-Application d'optimisation budgétaire et des achats pour particuliers (France).
-Réalisez vos rêves : voiture, voyage, maison… en pilotant budget, courses et crédits.
+import 'package:flutter/material.dart';
 
-**V3 = connexion bancaire réelle** via agrégateur agréé ACPR (Powens, ex-Linxo
-Connect / Budget Insight), sans aucun statut réglementaire à votre charge :
-pas d'agrément AISP, pas d'enregistrement ORIAS/SIAP — vous êtes client d'un
-service (contrat commercial), l'agrégateur porte l'agrément (voir
-Cadre_Reglementaire_Budget_Dream_v1.0.docx, chapitre 3).
+import '../models/product.dart';
 
-## Architecture
+/// M7 : historique, économies cumulées, écran Premium.
+/// V3.2 : onglet Suivi — graphique « Dépenses vs Budget » avec
+/// sélecteur de période (semaine / mois / trimestre / année).
+///
+/// Le graphique est dessiné avec CustomPaint : aucune dépendance externe
+/// n'est ajoutée au pubspec. Les données de démo sont déterministes
+/// (tirage aléatoire avec graine fixe : le graphique ne change pas à
+/// chaque ouverture) et cohérentes avec l'onglet Budget : le total du
+/// mois en cours est calé sur 89,30 €, le montant affiché par le module M1.
 
-```
-budget-dream-starter/
-├── backend/              API FastAPI (Python) — panier + crédit + banque V3
-│   ├── main.py           Point d'entrée REST + montage du routeur bancaire
-│   ├── models.py         Modèles Pydantic (articles, résultats, crédit)
-│   ├── prices.py         Données prix de démo (4 enseignes)
-│   ├── simulation.py     Moteur panier : promos par quantité, multi-enseignes (R1)
-│   ├── credit.py         Moteur crédit M13 : mensualités, notaire, HCSF, verdict (R6–R10)
-│   ├── bank_config.py    Config V3 : mode mock | powens via variables d'environnement
-│   ├── bank_provider.py  Abstraction BankProvider (l'agrégateur est interchangeable)
-│   ├── bank_mock.py      Provider démo : banques + transactions françaises simulées
-│   ├── bank_powens.py    Provider Powens : webview SCA, comptes, transactions, sync
-│   ├── bank_router.py    Routes /api/bank/* (M11)
-│   ├── bank_categorize.py Catégorisation automatique -> catégories Budget (M1)
-│   ├── bank_store.py     Persistance locale JSON (-> PostgreSQL en production)
-│   └── requirements.txt
-├── frontend/             Application mobile/web Flutter
-│   └── budget_dream_app/
-│       ├── pubspec.yaml
-│       └── lib/
-│           ├── main.dart                 Point d'entrée + navigation 7 onglets
-│           ├── models/bank.dart          Modèles Dart banque (V3)
-│           ├── services/api_service.dart Client API (fallback démo panier + crédit)
-│           ├── services/bank_service.dart Client API bancaire (fallback démo V3)
-│           └── screens/
-│               ├── budget_screen.dart    📊 Budget du foyer + objectifs
-│               ├── liste_screen.dart     📝 Liste de courses + suggestions
-│               ├── simulation_screen.dart 🧮 Comparaison multi-enseignes
-│               ├── banque_screen.dart    🏦 Connexion bancaire + budget auto (M11, V3)
-│               ├── credit_screen.dart    🏠 Crédit immo/conso + verdict (M13)
-│               ├── reves_screen.dart     💫 Mes rêves : réalisable ou pas ? (M16)
-│               └── suivi_screen.dart     📈 Économies cumulées + Premium
-└── README.md
-```
+/// Périodes disponibles dans l'onglet Suivi.
+enum Periode { semaine, mois, trimestre, annee }
 
-## Prérequis
+/// Budget total de référence pour chaque période (démo).
+/// Le budget mensuel de référence est 480 € (module M1) :
+///   semaine   : 480 € / 30,44 jours x 7       ≈ 110 €
+///   mois      : 480 €
+///   trimestre : 480 € x 3                     = 1 440 €
+///   année     : 480 € x 12                    = 5 760 €
+class _PeriodeConf {
+  final String label;
+  final double budgetTotal;
+  const _PeriodeConf(this.label, this.budgetTotal);
+}
 
-- **Git** : https://git-scm.com/downloads
-- **Python 3.11+** : https://python.org
-- **Flutter 3.x** : https://flutter.dev/docs/get-started/install (inclut Dart)
-- Compte GitHub + Copilot (voir § "Activer Copilot" ci-dessous)
+const Map<Periode, _PeriodeConf> _conf = {
+  Periode.semaine: _PeriodeConf('semaine', 110),
+  Periode.mois: _PeriodeConf('mois', 480),
+  Periode.trimestre: _PeriodeConf('trimestre', 1440),
+  Periode.annee: _PeriodeConf('annee', 5760),
+};
 
-## 1. Lancer le backend en local
+/// Une barre du graphique : une journée, une semaine ou un mois écoulé.
+class _Bucket {
+  final String label;
+  final double depenses;
+  final bool futur; // période pas encore écoulée -> pas de barre
+  const _Bucket(this.label, this.depenses, {this.futur = false});
+}
 
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate        # Windows : venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
-```
+String eurCourt(double v) => "${v.round()} €";
 
-Test : ouvrez http://localhost:8000/docs → documentation Swagger interactive.
-Test rapide du module crédit (M13) — mensualité + verdict budgétaire :
+class SuiviScreen extends StatelessWidget {
+  const SuiviScreen({super.key});
 
-```bash
-curl -X POST http://localhost:8000/api/credit/simulate \
-  -H "Content-Type: application/json" \
-  -d '{"credit_type":"immo","price":200000,"down_payment":20000,
-       "annual_rate":5.0,"years":20,"property_type":"ancien",
-       "income":4500,"existing_charges":250}'
-# -> verdict "tight" : endettement ~44 %, leviers proposés
-```
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Suivi & économies')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: const [
+          _CarteGraphique(),
+          SizedBox(height: 12),
+          _CarteEconomies(),
+          SizedBox(height: 12),
+          _CarteHistorique(),
+          SizedBox(height: 12),
+          _CartePremium(),
+        ],
+      ),
+    );
+  }
+}
 
-Test rapide de la simulation :
+// ---------------------------------------------------------------------------
+// Carte principale : sélecteur de période + graphique Dépenses vs Budget
+// ---------------------------------------------------------------------------
 
-```bash
-curl -X POST http://localhost:8000/api/simulate \
-  -H "Content-Type: application/json" \
-  -d '{"items": [{"name": "Pâtes 500g", "qty": 4}, {"name": "Café moulu 250g", "qty": 2}]}'
-```
+class _CarteGraphique extends StatefulWidget {
+  const _CarteGraphique();
 
-## 2. Module bancaire V3 (M11) — mode MOCK (démo, zéro clé)
+  @override
+  State<_CarteGraphique> createState() => _CarteGraphiqueState();
+}
 
-Par défaut (`BANK_MODE` non défini), le module tourne en **mock** : le flux DSP2
-est simulé de bout en bout — connexion, 2 comptes réalistes, ~3 mois de
-transactions françaises catégorisées, sync, purge RGPD.
+class _CarteGraphiqueState extends State<_CarteGraphique> {
+  Periode _periode = Periode.mois;
 
-```bash
-# Parcours complet de démo (4 commandes) :
-SID=$(curl -s -X POST http://localhost:8000/api/bank/webview \
-  -H "Content-Type: application/json" -d '{"bank_id":"bnp"}' | python -c "import sys,json;print(json.load(sys.stdin)['session_id'])")
-curl -s -X POST http://localhost:8000/api/bank/callback \
-  -H "Content-Type: application/json" -d "{\"session_id\":\"$SID\"}" | python -m json.tool | head -20
-curl -s "http://localhost:8000/api/bank/transactions?limit=5" | python -m json.tool
-curl -s "http://localhost:8000/api/bank/budget-summary?period_start=2026-07-01&period_end=2026-10-31" | python -m json.tool
-```
+  // Tirage déterministe : même graine -> mêmes valeurs, pour que le
+  // graphique reste stable d'une ouverture à l'autre.
+  double _demo(int graine, double min, double max) {
+    final r = math.Random(graine);
+    return min + r.nextDouble() * (max - min);
+  }
 
-Dans l'app Flutter, l'onglet **Banque** reproduit le même parcours : bouton
-« Connecter ma banque » -> comptes, solde total, budget automatique par
-catégorie, transactions. L'app fonctionne aussi sans backend (démo intégrée).
+  // Facteur d'échelle du mois en cours (clé : année x 12 + mois).
+  final Map<int, double> _facteurs = {};
 
-## 3. Passer en mode POWENS (agrégateur réel, agréé AISP ACPR)
+  /// Dépense de démo d'un jour donné, avant mise à l'échelle.
+  /// Motif volontairement réaliste : grosse course le samedi,
+  /// compléments le mercredi, petit achat imprévu de temps en temps,
+  /// rien certains jours.
+  double _demoJour(DateTime d) {
+    final g = d.year * 372 + d.month * 31 + d.day;
+    if (d.weekday == DateTime.saturday) {
+      return _demo(g, 60, 85); // course principale du samedi
+    }
+    if (d.weekday == DateTime.wednesday) {
+      return _demo(g, 10, 26); // compléments du mercredi
+    }
+    if (_demo(g * 7 + 3, 0, 1) < 0.15) {
+      return _demo(g * 13 + 5, 8, 20); // petit achat imprévu
+    }
+    return 0; // pas de course ce jour-là
+  }
 
-1. **Créer le compte sandbox** : https://portail.powens.com -> « S'inscrire »
-   -> offre de développement gratuite. Récupérez `client_id` + `client_secret`.
-2. **Configurer l'environnement** (voir `.env.example` à la racine de backend/) :
+  /// Dépense réellement affichée pour un jour donné.
+  ///
+  /// Cohérence avec l'onglet Budget : le total du mois en cours est calé
+  /// sur 89,30 € (montant affiché par le module M1). Les mois passés
+  /// gardent leur motif naturel (tout en restant sous les 480 €), et les
+  /// jours futurs valent 0.
+  double _depenseJour(DateTime d) {
+    final now = DateTime.now();
+    final jour = DateTime(d.year, d.month, d.day);
+    final aujourdhui = DateTime(now.year, now.month, now.day);
+    if (jour.isAfter(aujourdhui)) return 0;
+    if (d.year == now.year && d.month == now.month) {
+      final cle = d.year * 12 + d.month;
+      final f = _facteurs.putIfAbsent(cle, () {
+        var somme = 0.0;
+        for (var j = 1; j <= now.day; j++) {
+          somme += _demoJour(DateTime(now.year, now.month, j));
+        }
+        return somme > 0 ? 89.30 / somme : 1.0;
+      });
+      return _demoJour(d) * f;
+    }
+    return _demoJour(d);
+  }
 
-```bash
-export BANK_MODE=powens
-export POWENS_CLIENT_ID="votre_client_id"
-export POWENS_CLIENT_SECRET="votre_secret"
-export POWENS_API_BASE="https://sandbox-api.powens.com"   # ou votre domaine dédié
-export POWENS_WEBVIEW_BASE="https://webview.powens.com"
-export POWENS_REDIRECT_URI="budgetdream://bank/callback"
-uvicorn main:app --reload --port 8000
-```
+  List<_Bucket> _construireBuckets(Periode p) {
+    switch (p) {
+      case Periode.semaine:
+        return _bucketsSemaine();
+      case Periode.mois:
+        return _bucketsMois();
+      case Periode.trimestre:
+        return _bucketsTrimestre();
+      case Periode.annee:
+        return _bucketsAnnee();
+    }
+  }
 
-3. **Flux de connexion réel** (déjà implémenté côté serveur dans `bank_powens.py`) :
+  /// Semaine en cours : une barre par jour (lundi -> dimanche).
+  List<_Bucket> _bucketsSemaine() {
+    final now = DateTime.now();
+    final lundi = now.subtract(Duration(days: now.weekday - 1));
+    const jours = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+    final out = <_Bucket>[];
+    for (var i = 0; i < 7; i++) {
+      final d = lundi.add(Duration(days: i));
+      final futur = d.isAfter(now);
+      out.add(_Bucket(jours[i], futur ? 0 : _depenseJour(d), futur: futur));
+    }
+    return out;
+  }
 
-```
-App                    Backend Budget Dream              Powens (agréé ACPR)
- |-- POST /bank/webview --> crée session + token utilisateur -->
- |<-- webview_url ---------
- |-- ouvre webview -----------------------------------------> SCA chez la banque
- |     (l'utilisateur saisit ses identifiants CHEZ POWENS, jamais chez nous)
- |<-- deep link budgetdream://bank/callback?connection_uuid=... --
- |-- POST /bank/callback --> sync comptes + transactions <----
- |<-- comptes catégorisés --
-```
+  /// Mois en cours : une barre par jour (1 -> fin du mois).
+  List<_Bucket> _bucketsMois() {
+    final now = DateTime.now();
+    final joursDansMois = DateTime(now.year, now.month + 1, 0).day;
+    final out = <_Bucket>[];
+    for (var d = 1; d <= joursDansMois; d++) {
+      final date = DateTime(now.year, now.month, d);
+      final futur = date.isAfter(now);
+      out.add(_Bucket('$d', futur ? 0 : _depenseJour(date), futur: futur));
+    }
+    return out;
+  }
 
-⚠️ Les noms exacts de paramètres Powens évoluent : vérifiez `bank_powens.py`
-contre la doc de votre compte sandbox (tout est centralisé dans ce fichier).
-En mode powens, ajoutez `webview_flutter` au pubspec et ouvrez `webview_url`
-in-app ; le deep link `POWENS_REDIRECT_URI` doit être déclaré côté
-Android (AndroidManifest intent-filter) et iOS (Info.plist CFBundleURLTypes).
+  /// Trimestre en cours : une barre par semaine (S1 -> S13),
+  /// chaque semaine étant la somme de ses 7 jours.
+  List<_Bucket> _bucketsTrimestre() {
+    final now = DateTime.now();
+    final moisDebut = ((now.month - 1) ~/ 3) * 3 + 1;
+    final debut = DateTime(now.year, moisDebut, 1);
+    final out = <_Bucket>[];
+    for (var w = 0; w < 13; w++) {
+      final debutSemaine = debut.add(Duration(days: 7 * w));
+      final futur = debutSemaine.isAfter(now);
+      var v = 0.0;
+      if (!futur) {
+        for (var j = 0; j < 7; j++) {
+          v += _depenseJour(debutSemaine.add(Duration(days: j)));
+        }
+      }
+      out.add(_Bucket('S${w + 1}', v, futur: futur));
+    }
+    return out;
+  }
 
-## 4. Lancer l'app Flutter
+  /// Année en cours : une barre par mois (J -> D), le mois en cours
+  /// étant affiché avec son total partiel.
+  List<_Bucket> _bucketsAnnee() {
+    final now = DateTime.now();
+    const mois = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+    final out = <_Bucket>[];
+    for (var m = 0; m < 12; m++) {
+      final debutMois = DateTime(now.year, m + 1, 1);
+      final futur = debutMois.isAfter(now);
+      var v = 0.0;
+      if (!futur) {
+        final nbJours = DateTime(now.year, m + 2, 0).day;
+        for (var j = 1; j <= nbJours; j++) {
+          v += _depenseJour(DateTime(now.year, m + 1, j));
+        }
+      }
+      out.add(_Bucket(mois[m], v, futur: futur));
+    }
+    return out;
+  }
 
-```bash
-cd frontend/budget_dream_app
-flutter pub get
-flutter run                     # Chrome : flutter run -d chrome
-```
+  @override
+  Widget build(BuildContext context) {
+    final conf = _conf[_periode]!;
+    final buckets = _construireBuckets(_periode);
+    final total = buckets
+        .where((b) => !b.futur)
+        .fold(0.0, (t, b) => t + b.depenses);
+    final pct = (total / conf.budgetTotal).clamp(0.0, 1.0);
+    final reste = conf.budgetTotal - total;
+    final budgetParBarre = conf.budgetTotal / buckets.length;
+    final unite = _periode == Periode.trimestre
+        ? 'semaine'
+        : (_periode == Periode.annee ? 'mois' : 'jour');
 
-L'app fonctionne même sans backend (données de démo intégrées) grâce aux
-fallbacks de `api_service.dart` et `bank_service.dart`. Pour pointer vers
-votre API locale : dans `lib/services/api_service.dart` ET
-`lib/services/bank_service.dart`, décommentez `baseUrl = http://10.0.2.2:8000`
-(Android émulateur) ou `http://localhost:8000` (Chrome/desktop).
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Dépenses vs Budget',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            const SizedBox(height: 12),
+            SegmentedButton<Periode>(
+              segments: const [
+                ButtonSegment(value: Periode.semaine, label: Text('Semaine')),
+                ButtonSegment(value: Periode.mois, label: Text('Mois')),
+                ButtonSegment(value: Periode.trimestre, label: Text('Trimestre')),
+                ButtonSegment(value: Periode.annee, label: Text('Année')),
+              ],
+              selected: {_periode},
+              showSelectedIcon: false,
+              style: const ButtonStyle(
+                visualDensity: VisualDensity.compact,
+                textStyle: WidgetStatePropertyAll(
+                  TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+              onSelectionChanged: (s) => setState(() => _periode = s.first),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Dépensé : ${eur(total)} sur ${eur(conf.budgetTotal)}',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: pct,
+              minHeight: 10,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              reste >= 0
+                  ? 'Reste : ${eur(reste)}  ·  ${(pct * 100).round()} % du budget ${conf.label} utilisé'
+                  : 'Dépassement : ${eur(-reste)}  ·  ${(pct * 100).round()} % du budget ${conf.label}',
+              style: TextStyle(
+                fontSize: 12,
+                color: reste >= 0 ? Colors.green.shade700 : Colors.red.shade700,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _Legende(unite: unite, budgetParBarre: budgetParBarre),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 220,
+              child: CustomPaint(
+                painter: _GraphiquePainter(
+                  buckets: buckets,
+                  budgetParBarre: budgetParBarre,
+                  labelChaque: _periode == Periode.mois ? 3 : 1,
+                ),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-## 5. Obtenir l'APP sur ton téléphone (Android + iPhone)
+// ---------------------------------------------------------------------------
+// Légende
+// ---------------------------------------------------------------------------
 
-**Aucun outil à installer** : le build est automatique dans le cloud et livre
-DEUX versions à chaque push :
-- **Android** : onglet Actions -> Artifacts -> télécharge `budget-dream-apk`
-- **iPhone** : `https://TON_PSEUDO.github.io/budget_dream/` -> Safari ->
-  Partager -> « Sur l'écran d'accueil » (app Web gratuite)
+class _Legende extends StatelessWidget {
+  final String unite;
+  final double budgetParBarre;
 
-Guide pas à pas complet (y compris envoyer le code avec le simple navigateur,
-sans Git ni GitHub Desktop) : voir **MOBILE.md**.
+  const _Legende({required this.unite, required this.budgetParBarre});
 
-## 6. Pousser sur GitHub (première fois)
+  Widget _puce(Color c, String texte) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+          const SizedBox(width: 5),
+          Text(texte, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+        ],
+      );
 
-```bash
-# Dans le dossier budget_dream-starter
-git init
-git add .
-git commit -m "feat: starter kit Budget Dream MVP (backend FastAPI + app Flutter)"
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 14,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        _puce(const Color(0xFF7C3AED), 'Dépenses'),
+        _puce(const Color(0xFFF97316), 'Dépassement'),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 20,
+              height: 8,
+              child: CustomPaint(painter: _LigneBudgetMini()),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              'Budget ${eurCourt(budgetParBarre)} / $unite',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
 
-# Sur github.com : New repository → nom : budget_dream → NE PAS cocher README
-git remote add origin https://github.com/VOTRE_PSEUDO/budget_dream.git
-git branch -M main
-git push -u origin main
-```
+class _LigneBudgetMini extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2;
+    final p = Paint()
+      ..color = const Color(0xFF7C3AED)
+      ..strokeWidth = 1.6;
+    var x = 0.0;
+    while (x < size.width) {
+      canvas.drawLine(Offset(x, y), Offset(math.min(x + 3, size.width), y), p);
+      x += 5;
+    }
+  }
 
-## 7. Activer GitHub Copilot et bien l'utiliser
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
 
-1. GitHub → Settings → Billing → **Copilot** (gratuit : *Copilot Free* 2000
-   complétions/mois ; Pro ~10 $/mois ; gratuit pour étudiants).
-2. VS Code → extensions → **GitHub Copilot** + **Copilot Chat**.
-3. Dans VS Code : `Ctrl+Shift+P` → "Copilot" → sign in.
+// ---------------------------------------------------------------------------
+// Le graphique lui-même (CustomPaint, sans dépendance externe)
+// ---------------------------------------------------------------------------
 
-**Prompts efficaces pour ce projet** (à copier dans Copilot Chat) :
+class _GraphiquePainter extends CustomPainter {
+  final List<_Bucket> buckets;
+  final double budgetParBarre;
+  final int labelChaque;
 
-| Objectif | Prompt |
-|----------|--------|
-| Auth | « Ajoute une authentification JWT (inscription/login) à l'API FastAPI avec SQLite, fichier auth.py séparé » |
-| Persistance | « Remplace les données en dur de prices.py par une table SQLAlchemy Product + endpoints CRUD » |
-| Écran login | « Crée un écran de connexion Flutter avec flutter_login avant main.dart, token JWT stocké avec flutter_secure_storage » |
-| Multi-magasins | « Étends simulation.py pour calculer la répartition optimale du panier sur 2 enseignes avec seuil minimal par magasin » |
-| Tests | « Génère des tests pytest pour simulation.py couvrant les promos par quantité » |
+  _GraphiquePainter({
+    required this.buckets,
+    required this.budgetParBarre,
+    this.labelChaque = 1,
+  });
 
-Conseil : créez des **issues GitHub** par module du cahier des charges (M1 → M12)
-et faites générer le code module par module — Copilot travaille beaucoup mieux par
-petits lots précis que sur "fais-moi toute l'app".
+  static const _violet = Color(0xFF7C3AED);
+  static const _orange = Color(0xFFF97316);
+  static const _grille = Color(0xFFE2E8F0);
+  static const _texteGris = Color(0xFF64748B);
 
-## 8. Prochaines étapes (ordre recommandé V3)
+  /// Arrondit un maximum à une « belle » valeur d'axe (10, 20, 25, 100…).
+  double _arrondiSympa(double v) {
+    if (v <= 0) return 10;
+    final mag = math.pow(10, (math.log(v) / math.ln10).floor()).toDouble();
+    final n = v / mag;
+    double k;
+    if (n <= 1) {
+      k = 1;
+    } else if (n <= 1.5) {
+      k = 1.5;
+    } else if (n <= 2) {
+      k = 2;
+    } else if (n <= 2.5) {
+      k = 2.5;
+    } else if (n <= 5) {
+      k = 5;
+    } else {
+      k = 10;
+    }
+    return k * mag;
+  }
 
-- [ ] Compte sandbox Powens + passage en BANK_MODE=powens (§3 ci-dessus) ; APK mobile : voir MOBILE.md
-- [ ] Webview in-app (webview_flutter) + deep link Android/iOS
-- [ ] Backend : PostgreSQL + migrations (Alembic) en remplacement de bank_store.json
-- [ ] Auth JWT (comptes utilisateurs) avant toute mise en ligne publique
-- [ ] DPIA finale avant production (modèle rédigé dans le Cadre réglementaire v1.0)
-- [ ] Abonnement Premium : RevenueCat (iOS/Android) + Stripe (web)
-- [ ] CI/CD : GitHub Actions (tests pytest + `flutter analyze` à chaque push)
+  void _texte(Canvas canvas, String s, Offset pos,
+      {required Color color, double taille = 10, bool gras = false, bool centre = false}) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: s,
+        style: TextStyle(
+          color: color,
+          fontSize: taille,
+          fontWeight: gras ? FontWeight.w700 : FontWeight.w400,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    var dx = pos.dx;
+    if (centre) dx -= tp.width / 2;
+    tp.paint(canvas, Offset(dx, pos.dy));
+  }
 
-## Stack
+  @override
+  void paint(Canvas canvas, Size size) {
+    const gauche = 44.0;
+    const haut = 10.0;
+    const bas = 18.0;
+    const droite = 8.0;
+    final zoneW = size.width - gauche - droite;
+    final zoneH = size.height - haut - bas;
 
-Flutter 3 · FastAPI · Pydantic · httpx · Uvicorn · Powens (AISP agréé ACPR)
-· (prod : PostgreSQL, Redis, Docker)
+    // Plafond de l'axe : le plus grand des deux, avec une marge.
+    double maxDep = 0;
+    for (final b in buckets) {
+      if (!b.futur && b.depenses > maxDep) maxDep = b.depenses;
+    }
+    final brut = math.max(maxDep * 1.08, budgetParBarre * 1.15);
+    final plafond = _arrondiSympa(brut);
+
+    // Grille horizontale + valeurs en euros.
+    const fractions = [1.0, 2.0 / 3, 1.0 / 3];
+    for (final f in fractions) {
+      final y = haut + zoneH * (1 - f);
+      canvas.drawLine(
+        Offset(gauche, y),
+        Offset(gauche + zoneW, y),
+        Paint()
+          ..color = _grille
+          ..strokeWidth = 1,
+      );
+      _texte(canvas, eurCourt(plafond * f), Offset(2, y - 6),
+          color: _texteGris, taille: 9);
+    }
+
+    final slot = zoneW / buckets.length;
+    final barreW = math.min(slot * 0.62, 26.0);
+    final ySol = haut + zoneH;
+
+    // Barres : violet sous le budget, orange au-delà.
+    for (var i = 0; i < buckets.length; i++) {
+      final b = buckets[i];
+      final cx = gauche + slot * i + slot / 2;
+      if (!b.futur && b.depenses <= 0) {
+        // Petit repère au sol : journée sans courses.
+        canvas.drawLine(
+          Offset(cx - barreW / 4, ySol),
+          Offset(cx + barreW / 4, ySol),
+          Paint()
+            ..color = _grille
+            ..strokeWidth = 2,
+        );
+      } else if (!b.futur) {
+        final hTot = b.depenses / plafond * zoneH;
+        if (b.depenses > budgetParBarre) {
+          final hOk = budgetParBarre / plafond * zoneH;
+          canvas.drawRect(
+            Rect.fromLTRB(cx - barreW / 2, ySol - hOk, cx + barreW / 2, ySol),
+            Paint()..color = _violet,
+          );
+          canvas.drawRRect(
+            RRect.fromLTRBAndCorners(
+              cx - barreW / 2, ySol - hTot, cx + barreW / 2, ySol - hOk + 1,
+              topLeft: const Radius.circular(4),
+              topRight: const Radius.circular(4),
+            ),
+            Paint()..color = _orange,
+          );
+        } else {
+          canvas.drawRRect(
+            RRect.fromLTRBAndCorners(
+              cx - barreW / 2, ySol - hTot, cx + barreW / 2, ySol,
+              topLeft: const Radius.circular(4),
+              topRight: const Radius.circular(4),
+            ),
+            Paint()..color = _violet,
+          );
+        }
+      }
+      // Étiquette sous la barre (axe des x).
+      if (i % labelChaque == 0) {
+        _texte(canvas, b.label, Offset(cx, ySol + 4),
+            color: _texteGris, taille: 9, centre: true);
+      }
+    }
+
+    // Ligne du budget : halo blanc + pointillés violets (lisible sur les barres).
+    final yLigne = ySol - budgetParBarre / plafond * zoneH;
+    canvas.drawLine(
+      Offset(gauche, yLigne),
+      Offset(gauche + zoneW, yLigne),
+      Paint()
+        ..color = Colors.white
+        ..strokeWidth = 3.2,
+    );
+    final p = Paint()
+      ..color = _violet
+      ..strokeWidth = 1.4;
+    var x = gauche;
+    while (x < gauche + zoneW) {
+      canvas.drawLine(Offset(x, yLigne), Offset(math.min(x + 5, gauche + zoneW), yLigne), p);
+      x += 9;
+    }
+    // Libellé de la ligne (au-dessus, ou en dessous si la ligne est trop haute).
+    if (yLigne < haut + 16) {
+      _texte(canvas, 'Budget', Offset(gauche + zoneW - 38, yLigne + 3),
+          color: _violet, taille: 9, gras: true);
+    } else {
+      _texte(canvas, 'Budget', Offset(gauche + zoneW - 38, yLigne - 12),
+          color: _violet, taille: 9, gras: true);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GraphiquePainter oldDelegate) =>
+      oldDelegate.buckets != buckets ||
+      oldDelegate.budgetParBarre != budgetParBarre ||
+      oldDelegate.labelChaque != labelChaque;
+}
+
+// ---------------------------------------------------------------------------
+// Cartes conservées de la V3 (économies, historique, Premium)
+// ---------------------------------------------------------------------------
+
+class _CarteEconomies extends StatelessWidget {
+  const _CarteEconomies();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Colors.green.shade50,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: const [
+            Text('Vos économies cumulées', style: TextStyle(fontWeight: FontWeight.bold)),
+            SizedBox(height: 2),
+            Text('127,60 €',
+                style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Colors.green)),
+            Text('depuis janvier grâce aux comparaisons et promotions'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CarteHistorique extends StatelessWidget {
+  const _CarteHistorique();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Column(
+        children: const [
+          ListTile(dense: true, leading: Text('🛒'), title: Text('Leclerc — 24 sept.'), trailing: Text('84,20 €')),
+          ListTile(dense: true, leading: Text('🛒'), title: Text('Carrefour — 17 sept.'), trailing: Text('96,75 €')),
+          ListTile(dense: true, leading: Text('🛒'), title: Text('Intermarché — 10 sept.'), trailing: Text('78,10 €')),
+        ],
+      ),
+    );
+  }
+}
+
+class _CartePremium extends StatelessWidget {
+  const _CartePremium();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('⭐ Premium — 3,99 €/mois',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const SizedBox(height: 8),
+            const Text('✓ Comparaison illimitée (9 enseignes)\n✓ Multi-magasins automatique\n✓ Alertes baisse de prix'),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: () => showDialog(
+                context: context,
+                builder: (_) => const AlertDialog(
+                    title: Text('Démo'),
+                    content: Text('Écran d’achat : 3,99 €/mois ou 39,99 €/an — essai 7 jours (à brancher sur RevenueCat/Stripe).')),
+              ),
+              child: const Text('Passer Premium'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
