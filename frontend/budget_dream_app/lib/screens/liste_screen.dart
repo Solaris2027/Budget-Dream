@@ -110,12 +110,14 @@ class _ListeScreenState extends State<ListeScreen>
         }
       }
 
-      void onEnd() {
+      void onEnd([dynamic e]) {
         if (!mounted) return;
         setState(() => _listening = false);
         _pulse.stop();
         _pulse.value = 0;
-        _ajouterDepuisVoix();
+        // N'ajoute que si des mots ont bien été entendus : sinon on garde
+        // le message d'erreur déjà affiché (ex. « Micro refusé »).
+        if (_finalText.trim().isNotEmpty) _ajouterDepuisVoix();
       }
 
       void onError(dynamic event) {
