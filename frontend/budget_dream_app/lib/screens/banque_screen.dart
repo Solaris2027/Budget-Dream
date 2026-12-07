@@ -21,7 +21,7 @@ class BanqueScreen extends StatefulWidget {
 }
 
 class _BanqueScreenState extends State<BanqueScreen> {
-  static const violet = Color(0xFF7C3AED);
+  static const violet = Color(0xFF2563EB);
   static final euro = NumberFormat.currency(locale: 'fr_FR', symbol: '€', decimalDigits: 2);
 
   bool _loading = true;
@@ -216,7 +216,7 @@ class _BanqueScreenState extends State<BanqueScreen> {
                         borderRadius: BorderRadius.circular(6),
                         child: LinearProgressIndicator(
                           value: c.share.clamp(0.0, 1.0),
-                          backgroundColor: Colors.grey.shade200,
+                          backgroundColor: Colors.white10,
                           color: color,
                           minHeight: 8,
                         ),
@@ -242,7 +242,7 @@ class _BanqueScreenState extends State<BanqueScreen> {
   Widget _kv(String label, String value, Color color) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+          Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade400)),
           Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color)),
         ],
       );
@@ -360,11 +360,11 @@ class _EmptyState extends StatelessWidget {
                       'de l\'agrégateur agréé pour vous authentifier chez votre banque.\n'
                       'Budget Dream ne voit jamais vos identifiants.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+              style: TextStyle(color: Colors.grey.shade400, fontSize: 13),
             ),
             const SizedBox(height: 24),
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7C3AED)),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
               onPressed: connecting ? null : onConnect,
               icon: connecting
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
