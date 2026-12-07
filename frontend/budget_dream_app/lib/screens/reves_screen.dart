@@ -56,7 +56,7 @@ class _RevesScreenState extends State<RevesScreen> {
                   const Text('Ajouter un rêve ✨', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   const SizedBox(height: 4),
                   const Text('Budget Dream vérifie s’il est réalisable avec votre épargne et votre budget.',
-                      style: TextStyle(fontSize: 12, color: Colors.black54)),
+                      style: TextStyle(fontSize: 12, color: Color(0xFF93A4C8))),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: _type,
@@ -79,7 +79,7 @@ class _RevesScreenState extends State<RevesScreen> {
                   const SizedBox(height: 8),
                   RichText(
                     text: const TextSpan(
-                      style: TextStyle(color: Colors.black87, fontSize: 13),
+                      style: TextStyle(color: Color(0xFFE8EEFF), fontSize: 13),
                       children: [
                         TextSpan(text: 'Capacité d’épargne mensuelle : '),
                         TextSpan(text: '200 €/mois', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF16A34A))),
@@ -102,7 +102,7 @@ class _RevesScreenState extends State<RevesScreen> {
             const Padding(
               padding: EdgeInsets.all(24),
               child: Center(child: Text('Aucun rêve pour le moment — ajoutez-en un ✨',
-                  style: TextStyle(color: Colors.black38))),
+                  style: TextStyle(color: Color(0xFF64748B)))),
             ),
           ..._dreams.map(_dreamCard),
           const SizedBox(height: 8),
@@ -132,7 +132,7 @@ class _RevesScreenState extends State<RevesScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Container(
-        decoration: BoxDecoration(border: Border(left: BorderSide(color: const Color(0xFF7C3AED), width: 4))),
+        decoration: BoxDecoration(border: Border(left: BorderSide(color: const Color(0xFF22D3EE), width: 4))),
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -152,7 +152,7 @@ class _RevesScreenState extends State<RevesScreen> {
             ok
                 ? 'Atteignable dans $months mois — avant votre échéance de ${d.delayMonths} mois 🎉'
                 : 'Il faudrait épargner ${(needed / d.delayMonths).ceil()} €/mois pour tenir l’échéance, ou visez $months mois.',
-            style: const TextStyle(fontSize: 12.5, color: Colors.black54),
+            style: const TextStyle(fontSize: 12.5, color: Color(0xFF93A4C8)),
           ),
           if (d.type.contains('immobilier'))
             const Padding(
