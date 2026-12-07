@@ -3,6 +3,11 @@
 ///   - Chrome / desktop : http://localhost:8000
 ///   - Émulateur Android : http://10.0.2.2:8000
 ///   - Appareil physique : http://<IP-de-votre-PC>:8000
+///
+/// V4 : le moteur de démo lit le catalogue partagé (models/product.dart) :
+/// 8 produits de référence x 9 enseignes. ⚠️ Prix INVENTÉS mais plausibles,
+/// uniquement pour présenter la mécanique de comparaison — un bandeau
+/// « prix de démonstration » est affiché dans l'onglet Panier.
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:http/http.dart' as http;
@@ -135,28 +140,37 @@ class ApiService {
     );
   }
 
-  /// Réplique locale du moteur (mêmes règles de promo que le backend).
+  /// Reconnaissance floue : rattache un article (ex. « lait » dicté à la voix)
+  /// à une référence du catalogue de démo (« Lait demi-écrémé 1L »).
+  /// Correspondance exacte, puis préfixe dans l'un ou l'autre sens,
+  /// insensible à la casse. Renvoie null si rien ne correspond.
+  static String? _matchProduit(String nom) {
+    final n = nom.toLowerCase().trim();
+    for (final k in demoPrix.keys) {
+      if (k.toLowerCase() == n) return k;
+    }
+    for (final k in demoPrix.keys) {
+      if (k.toLowerCase().startsWith(n)) return k;
+    }
+    for (final k in demoPrix.keys) {
+      if (n.startsWith(k.toLowerCase())) return k;
+    }
+    return null;
+  }
+
+  /// Réplique locale du moteur de comparaison : lit le catalogue partagé
+  /// (demoPrix / demoPromos / demoEnseignes dans models/product.dart).
   static SimulationResult _demoSimulate(List<CartItem> cart) {
-    const prices = {
-      "Lait demi-écrémé 1L": {"Leclerc": 1.09, "Carrefour": 1.15, "Intermarché": 1.12, "Auchan": 1.19},
-      "Pain de mie complet": {"Leclerc": 1.89, "Carrefour": 1.79, "Intermarché": 1.95, "Auchan": 1.85},
-      "Œufs x12": {"Leclerc": 3.49, "Carrefour": 3.29, "Intermarché": 3.59, "Auchan": 3.39},
-      "Pâtes 500g": {"Leclerc": 0.95, "Carrefour": 0.89, "Intermarché": 0.99, "Auchan": 0.92},
-      "Café moulu 250g": {"Leclerc": 3.19, "Carrefour": 2.99, "Intermarché": 3.35, "Auchan": 3.25},
-      "Lessive 40 doses": {"Leclerc": 8.90, "Carrefour": 9.50, "Intermarché": 8.75, "Auchan": 9.10},
-      "Poulet entier": {"Leclerc": 5.20, "Carrefour": 5.45, "Intermarché": 5.10, "Auchan": 5.60},
-      "Yaourts x8": {"Leclerc": 2.80, "Carrefour": 2.65, "Intermarché": 2.90, "Auchan": 2.75},
-    };
-    const promos = {
-      "Pâtes 500g": {"Carrefour": [4, 30.0, "pct"]},
-      "Café moulu 250g": {"Intermarché": [2, 1.50, "eur"]},
-      "Yaourts x8": {"Leclerc": [3, 20.0, "pct"]},
-    };
-    const stores = ["Leclerc", "Carrefour", "Intermarché", "Auchan"];
+    // Articles reconnus dans le catalogue (rapprochement flou).
+    final known = <CartItem>[];
+    for (final i in cart) {
+      final k = _matchProduit(i.name);
+      if (k != null) known.add(CartItem(name: k, qty: i.qty));
+    }
 
     double unit(String name, String store, int qty) {
-      var p = prices[name]![store]!;
-      final promo = promos[name]?[store];
+      var p = demoPrix[name]![store]!;
+      final promo = demoPromos[name]?[store];
       if (promo != null && qty >= (promo[0] as int)) {
         if (promo[2] == "pct") {
           p *= 1 - (promo[1] as double) / 100;
@@ -167,15 +181,16 @@ class ApiService {
       return p;
     }
 
-    final known = cart.where((i) => prices.containsKey(i.name)).toList();
     final totals = <String, double>{};
-    for (final s in stores) {
+    for (final s in demoEnseignes) {
       totals[s] = known.fold(0.0, (t, i) => t + unit(i.name, s, i.qty) * i.qty);
     }
     final best = totals.entries.reduce((a, b) => a.value <= b.value ? a : b);
     final max = totals.values.reduce((a, b) => a > b ? a : b);
     return SimulationResult(
-      stores: stores.map((s) => StoreTotal(store: s, total: totals[s]!, isBest: s == best.key)).toList(),
+      stores: demoEnseignes
+          .map((s) => StoreTotal(store: s, total: totals[s]!, isBest: s == best.key))
+          .toList(),
       bestStore: best.key,
       bestTotal: best.value,
       maxTotal: max,
