@@ -5,8 +5,8 @@ import 'package:intl/intl.dart';
 import '../models/product.dart';
 
 /// M1–M2 : tableau de bord budget du foyer.
-/// V4 : accueil modernisé — en-tête dégradé avec montant calculé depuis les
-/// données partagées (demoTotalMoisEnCours), barre de progression animée,
+/// V5 : accueil « Nuit électrique » — en-tête dégradé bleu électrique,
+/// montant calculé depuis les données partagées (demoTotalMoisEnCours), barre de progression animée,
 /// cartes statistiques. Les onglets Budget et Suivi affichent toujours
 /// le même total.
 class BudgetScreen extends StatelessWidget {
@@ -40,7 +40,7 @@ class BudgetScreen extends StatelessWidget {
             padding: EdgeInsets.only(right: 12),
             child: Center(
               child: Text('Sophie · Famille Martin',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                  style: TextStyle(fontSize: 12, color: Color(0xFF93A4C8))),
             ),
           ),
         ],
@@ -53,13 +53,13 @@ class BudgetScreen extends StatelessWidget {
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+                colors: [Color(0xFF1D4ED8), Color(0xFF0EA5E9)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(28),
               boxShadow: const [
-                BoxShadow(color: Color(0x337C3AED), blurRadius: 24, offset: Offset(0, 10)),
+                BoxShadow(color: Color(0x332563EB), blurRadius: 24, offset: Offset(0, 10)),
               ],
             ),
             child: Column(
@@ -196,7 +196,7 @@ class BudgetScreen extends StatelessWidget {
                     title: const Text('Courses alimentaires', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     subtitle: const Text('Plafond mensuel du foyer', style: TextStyle(fontSize: 11.5)),
                     trailing: Text('480 € max',
-                        style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w700, fontSize: 13)),
+                        style: TextStyle(color: Colors.grey.shade400, fontWeight: FontWeight.w700, fontSize: 13)),
                   ),
                   ListTile(
                     leading: _pastille('💰', const Color(0xFFECFDF5)),
