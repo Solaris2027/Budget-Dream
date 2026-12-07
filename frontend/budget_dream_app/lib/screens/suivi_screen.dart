@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/product.dart';
 
 /// M7 : historique, économies cumulées, écran Premium.
-/// V3.3 : onglet Suivi — graphique « Dépenses vs Budget » avec
+/// V5 : onglet Suivi — graphique « Dépenses vs Budget » avec
 /// sélecteur de période (semaine / mois / trimestre / année).
 ///
 /// Le graphique est dessiné avec CustomPaint : aucune dépendance externe
@@ -225,7 +225,7 @@ class _CarteGraphiqueState extends State<_CarteGraphique> {
                   : 'Dépassement : ${eur(-reste)}  ·  ${(pct * 100).round()} % du budget ${conf.label}',
               style: TextStyle(
                 fontSize: 12,
-                color: reste >= 0 ? Colors.green.shade700 : Colors.red.shade700,
+                color: reste >= 0 ? Colors.green.shade300 : Colors.red.shade300,
               ),
             ),
             const SizedBox(height: 14),
@@ -267,7 +267,7 @@ class _Legende extends StatelessWidget {
               height: 10,
               decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
           const SizedBox(width: 5),
-          Text(texte, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+          Text(texte, style: const TextStyle(fontSize: 11, color: Color(0xFF8FA3C8))),
         ],
       );
 
@@ -278,7 +278,7 @@ class _Legende extends StatelessWidget {
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        _puce(const Color(0xFF7C3AED), 'Dépenses'),
+        _puce(const Color(0xFF22D3EE), 'Dépenses'),
         _puce(const Color(0xFFF97316), 'Dépassement'),
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -305,7 +305,7 @@ class _LigneBudgetMini extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final y = size.height / 2;
     final p = Paint()
-      ..color = const Color(0xFF7C3AED)
+      ..color = const Color(0xFF22D3EE)
       ..strokeWidth = 1.6;
     var x = 0.0;
     while (x < size.width) {
@@ -333,10 +333,10 @@ class _GraphiquePainter extends CustomPainter {
     this.labelChaque = 1,
   });
 
-  static const _violet = Color(0xFF7C3AED);
+  static const _cyan = Color(0xFF22D3EE);
   static const _orange = Color(0xFFF97316);
-  static const _grille = Color(0xFFE2E8F0);
-  static const _texteGris = Color(0xFF64748B);
+  static const _grille = Color(0xFF243457);
+  static const _texteGris = Color(0xFF8FA3C8);
 
   /// Arrondit un maximum à une « belle » valeur d'axe (10, 20, 25, 100…).
   double _arrondiSympa(double v) {
@@ -433,7 +433,7 @@ class _GraphiquePainter extends CustomPainter {
           final hOk = budgetParBarre / plafond * zoneH;
           canvas.drawRect(
             Rect.fromLTRB(cx - barreW / 2, ySol - hOk, cx + barreW / 2, ySol),
-            Paint()..color = _violet,
+            Paint()..color = _cyan,
           );
           canvas.drawRRect(
             RRect.fromLTRBAndCorners(
@@ -450,7 +450,7 @@ class _GraphiquePainter extends CustomPainter {
               topLeft: const Radius.circular(4),
               topRight: const Radius.circular(4),
             ),
-            Paint()..color = _violet,
+            Paint()..color = _cyan,
           );
         }
       }
@@ -467,11 +467,11 @@ class _GraphiquePainter extends CustomPainter {
       Offset(gauche, yLigne),
       Offset(gauche + zoneW, yLigne),
       Paint()
-        ..color = Colors.white
+        ..color = const Color(0xFF111A33)
         ..strokeWidth = 3.2,
     );
     final p = Paint()
-      ..color = _violet
+      ..color = _cyan
       ..strokeWidth = 1.4;
     var x = gauche;
     while (x < gauche + zoneW) {
@@ -481,10 +481,10 @@ class _GraphiquePainter extends CustomPainter {
     // Libellé de la ligne (au-dessus, ou en dessous si la ligne est trop haute).
     if (yLigne < haut + 16) {
       _texte(canvas, 'Budget', Offset(gauche + zoneW - 38, yLigne + 3),
-          color: _violet, taille: 9, gras: true);
+          color: _cyan, taille: 9, gras: true);
     } else {
       _texte(canvas, 'Budget', Offset(gauche + zoneW - 38, yLigne - 12),
-          color: _violet, taille: 9, gras: true);
+          color: _cyan, taille: 9, gras: true);
     }
   }
 
@@ -511,11 +511,13 @@ class _CarteEconomies extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: const [
-            Text('Vos économies cumulées', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text('Vos économies cumulées',
+                style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF065F46))),
             SizedBox(height: 2),
             Text('127,60 €',
                 style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Colors.green)),
-            Text('depuis janvier grâce aux comparaisons et promotions'),
+            Text('depuis janvier grâce aux comparaisons et promotions',
+                style: TextStyle(color: Color(0xFF047857), fontSize: 13)),
           ],
         ),
       ),
