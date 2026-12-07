@@ -5,14 +5,14 @@ import 'package:flutter/material.dart';
 import '../models/product.dart';
 
 /// M7 : historique, économies cumulées, écran Premium.
-/// V3.2 : onglet Suivi — graphique « Dépenses vs Budget » avec
+/// V3.3 : onglet Suivi — graphique « Dépenses vs Budget » avec
 /// sélecteur de période (semaine / mois / trimestre / année).
 ///
 /// Le graphique est dessiné avec CustomPaint : aucune dépendance externe
-/// n'est ajoutée au pubspec. Les données de démo sont déterministes
-/// (tirage aléatoire avec graine fixe : le graphique ne change pas à
-/// chaque ouverture) et cohérentes avec l'onglet Budget : le total du
-/// mois en cours est calé sur 89,30 €, le montant affiché par le module M1.
+/// n'est ajoutée au pubspec. Les barres viennent des données de démo
+/// partagées (demoDepenseJour dans models/product.dart) : le total du mois
+/// en cours est donc identique à celui de l'onglet Budget, et le graphique
+/// se remplit naturellement au fil des jours du mois.
 
 /// Périodes disponibles dans l'onglet Suivi.
 enum Periode { semaine, mois, trimestre, annee }
@@ -83,59 +83,6 @@ class _CarteGraphique extends StatefulWidget {
 class _CarteGraphiqueState extends State<_CarteGraphique> {
   Periode _periode = Periode.mois;
 
-  // Tirage déterministe : même graine -> mêmes valeurs, pour que le
-  // graphique reste stable d'une ouverture à l'autre.
-  double _demo(int graine, double min, double max) {
-    final r = math.Random(graine);
-    return min + r.nextDouble() * (max - min);
-  }
-
-  // Facteur d'échelle du mois en cours (clé : année x 12 + mois).
-  final Map<int, double> _facteurs = {};
-
-  /// Dépense de démo d'un jour donné, avant mise à l'échelle.
-  /// Motif volontairement réaliste : grosse course le samedi,
-  /// compléments le mercredi, petit achat imprévu de temps en temps,
-  /// rien certains jours.
-  double _demoJour(DateTime d) {
-    final g = d.year * 372 + d.month * 31 + d.day;
-    if (d.weekday == DateTime.saturday) {
-      return _demo(g, 60, 85); // course principale du samedi
-    }
-    if (d.weekday == DateTime.wednesday) {
-      return _demo(g, 10, 26); // compléments du mercredi
-    }
-    if (_demo(g * 7 + 3, 0, 1) < 0.15) {
-      return _demo(g * 13 + 5, 8, 20); // petit achat imprévu
-    }
-    return 0; // pas de course ce jour-là
-  }
-
-  /// Dépense réellement affichée pour un jour donné.
-  ///
-  /// Cohérence avec l'onglet Budget : le total du mois en cours est calé
-  /// sur 89,30 € (montant affiché par le module M1). Les mois passés
-  /// gardent leur motif naturel (tout en restant sous les 480 €), et les
-  /// jours futurs valent 0.
-  double _depenseJour(DateTime d) {
-    final now = DateTime.now();
-    final jour = DateTime(d.year, d.month, d.day);
-    final aujourdhui = DateTime(now.year, now.month, now.day);
-    if (jour.isAfter(aujourdhui)) return 0;
-    if (d.year == now.year && d.month == now.month) {
-      final cle = d.year * 12 + d.month;
-      final f = _facteurs.putIfAbsent(cle, () {
-        var somme = 0.0;
-        for (var j = 1; j <= now.day; j++) {
-          somme += _demoJour(DateTime(now.year, now.month, j));
-        }
-        return somme > 0 ? 89.30 / somme : 1.0;
-      });
-      return _demoJour(d) * f;
-    }
-    return _demoJour(d);
-  }
-
   List<_Bucket> _construireBuckets(Periode p) {
     switch (p) {
       case Periode.semaine:
@@ -158,7 +105,7 @@ class _CarteGraphiqueState extends State<_CarteGraphique> {
     for (var i = 0; i < 7; i++) {
       final d = lundi.add(Duration(days: i));
       final futur = d.isAfter(now);
-      out.add(_Bucket(jours[i], futur ? 0 : _depenseJour(d), futur: futur));
+      out.add(_Bucket(jours[i], futur ? 0 : demoDepenseJour(d), futur: futur));
     }
     return out;
   }
@@ -171,7 +118,7 @@ class _CarteGraphiqueState extends State<_CarteGraphique> {
     for (var d = 1; d <= joursDansMois; d++) {
       final date = DateTime(now.year, now.month, d);
       final futur = date.isAfter(now);
-      out.add(_Bucket('$d', futur ? 0 : _depenseJour(date), futur: futur));
+      out.add(_Bucket('$d', futur ? 0 : demoDepenseJour(date), futur: futur));
     }
     return out;
   }
@@ -189,7 +136,7 @@ class _CarteGraphiqueState extends State<_CarteGraphique> {
       var v = 0.0;
       if (!futur) {
         for (var j = 0; j < 7; j++) {
-          v += _depenseJour(debutSemaine.add(Duration(days: j)));
+          v += demoDepenseJour(debutSemaine.add(Duration(days: j)));
         }
       }
       out.add(_Bucket('S${w + 1}', v, futur: futur));
@@ -210,7 +157,7 @@ class _CarteGraphiqueState extends State<_CarteGraphique> {
       if (!futur) {
         final nbJours = DateTime(now.year, m + 2, 0).day;
         for (var j = 1; j <= nbJours; j++) {
-          v += _depenseJour(DateTime(now.year, m + 1, j));
+          v += demoDepenseJour(DateTime(now.year, m + 1, j));
         }
       }
       out.add(_Bucket(mois[m], v, futur: futur));
