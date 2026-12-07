@@ -10,17 +10,18 @@ import 'screens/suivi_screen.dart';
 
 void main() => runApp(const BudgetDreamApp());
 
-/// V4 — charte graphique modernisée :
-///   fond gris-bleu très clair, cartes blanches très arrondies avec
-///   contour discret, violet Budget Dream, accent vert pour les économies.
+/// V5 — charte graphique « Nuit électrique » :
+///   fond bleu nuit spatial, cartes vitre très arrondies avec contour
+///   discret, accent cyan néon + bleu électrique, navigation lumineuse.
 class BudgetDreamApp extends StatelessWidget {
   const BudgetDreamApp({super.key});
 
-  static const _violet = Color(0xFF7C3AED);
-  static const _vert = Color(0xFF10B981);
-  static const _encre = Color(0xFF111827);
-  static const _fond = Color(0xFFF6F7FB);
-  static const _contour = Color(0xFFE7EAF3);
+  static const _bleu = Color(0xFF2563EB);
+  static const _cyan = Color(0xFF22D3EE);
+  static const _encre = Color(0xFFE8EEFF);
+  static const _fond = Color(0xFF0A1128);
+  static const _carte = Color(0xFF111A33);
+  static const _contour = Color(0xFF233257);
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -29,10 +30,11 @@ class BudgetDreamApp extends StatelessWidget {
         theme: ThemeData(
           useMaterial3: true,
           colorScheme: ColorScheme.fromSeed(
-            seedColor: _violet,
-            primary: _violet,
-            secondary: _vert,
-            surface: Colors.white,
+            seedColor: _bleu,
+            brightness: Brightness.dark,
+            primary: _cyan,
+            secondary: _bleu,
+            surface: _carte,
           ),
           scaffoldBackgroundColor: _fond,
           appBarTheme: const AppBarTheme(
@@ -49,9 +51,9 @@ class BudgetDreamApp extends StatelessWidget {
             ),
           ),
           cardTheme: CardThemeData(
-            color: Colors.white,
+            color: _carte,
             elevation: 0,
-            surfaceTintColor: Colors.white,
+            surfaceTintColor: _carte,
             margin: EdgeInsets.zero,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(24),
@@ -60,7 +62,7 @@ class BudgetDreamApp extends StatelessWidget {
           ),
           filledButtonTheme: FilledButtonThemeData(
             style: ButtonStyle(
-              backgroundColor: const WidgetStatePropertyAll(_violet),
+              backgroundColor: const WidgetStatePropertyAll(_bleu),
               foregroundColor: const WidgetStatePropertyAll(Colors.white),
               padding: const WidgetStatePropertyAll(
                 EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -74,10 +76,14 @@ class BudgetDreamApp extends StatelessWidget {
             ),
           ),
           chipTheme: ChipThemeData(
-            backgroundColor: Colors.white,
+            backgroundColor: _carte,
             side: const BorderSide(color: _contour),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             labelStyle: const TextStyle(color: _encre, fontSize: 12.5, fontWeight: FontWeight.w600),
+          ),
+          snackBarTheme: const SnackBarThemeData(
+            backgroundColor: Color(0xFF1B2A55),
+            contentTextStyle: TextStyle(color: _encre),
           ),
           dividerTheme: const DividerThemeData(color: _contour, thickness: 1),
         ),
@@ -87,8 +93,7 @@ class BudgetDreamApp extends StatelessWidget {
 
 /// Coquille principale : navigation 7 onglets
 /// (Budget / Liste / Panier / Banque / Crédit / Rêves / Suivi).
-/// V4 : suppression d'articles dans la liste + barre de navigation
-/// repensée (fond blanc, bord supérieur discret, accent violet).
+/// V5 : barre de navigation « nuit » (fond sombre, accent cyan néon).
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -123,19 +128,19 @@ class _HomeShellState extends State<HomeShell> {
       body: screens[_index],
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
-          color: Colors.white,
+          color: Color(0xFF0D1530),
           border: Border(top: BorderSide(color: BudgetDreamApp._contour)),
         ),
         child: BottomNavigationBar(
           currentIndex: _index,
           onTap: (i) => setState(() => _index = i),
           type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.white,
+          backgroundColor: const Color(0xFF0D1530),
           elevation: 0,
           selectedFontSize: 11,
           unselectedFontSize: 11,
-          selectedItemColor: BudgetDreamApp._violet,
-          unselectedItemColor: const Color(0xFF9AA3B2),
+          selectedItemColor: BudgetDreamApp._cyan,
+          unselectedItemColor: const Color(0xFF7C8DB0),
           selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
           items: const [
             BottomNavigationBarItem(
