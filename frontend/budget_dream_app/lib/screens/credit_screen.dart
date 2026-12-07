@@ -136,7 +136,7 @@ class _CreditScreenState extends State<CreditScreen> {
             ),
             if (r.levers.isNotEmpty)
               Card(
-                color: const Color(0xFFF5F3FF),
+                color: const Color(0xFF14204A),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -173,7 +173,7 @@ class _CreditScreenState extends State<CreditScreen> {
   Widget _kpi(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(label, style: const TextStyle(fontSize: 13, color: Colors.black54)),
+          Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF9FB0D0))),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
         ]),
       );
