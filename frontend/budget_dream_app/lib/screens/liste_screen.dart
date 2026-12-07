@@ -3,7 +3,7 @@ import 'dart:js_util' as js;
 import 'package:flutter/material.dart';
 
 /// M3 : liste de courses (articles + quantités, suggestions rapides).
-/// V4 : design modernisé + DICTÉE VOCALE de la liste de courses.
+/// V5 : design « Nuit électrique » + DICTÉE VOCALE de la liste de courses.
 ///
 /// La dictée utilise l'API Web Speech (SpeechRecognition / webkitSpeechRecognition),
 /// disponible dans Safari sur iPhone (iOS 14.5+) et dans Chrome — aucune
@@ -195,7 +195,7 @@ class _ListeScreenState extends State<ListeScreen>
         content: Text(
             '🎤 ${items.length} article${items.length > 1 ? 's' : ''} ajouté${items.length > 1 ? 's' : ''} : ${items.join(', ')}'),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF111827),
+        backgroundColor: const Color(0xFF2563EB),
       ),
     );
     setState(() => _heard = '');
@@ -231,13 +231,13 @@ class _ListeScreenState extends State<ListeScreen>
                           height: 54,
                           decoration: BoxDecoration(
                             color: _listening
-                                ? const Color(0xFF7C3AED)
-                                : const Color(0xFFF5F3FF),
+                                ? const Color(0xFF22D3EE)
+                                : const Color(0xFF1B2547),
                             shape: BoxShape.circle,
                             boxShadow: _listening
                                 ? const [
                                     BoxShadow(
-                                        color: Color(0x557C3AED),
+                                        color: Color(0x6622D3EE),
                                         blurRadius: 18,
                                         spreadRadius: 2)
                                   ]
@@ -247,7 +247,7 @@ class _ListeScreenState extends State<ListeScreen>
                             _listening ? Icons.graphic_eq : Icons.mic_none,
                             color: _listening
                                 ? Colors.white
-                                : const Color(0xFF7C3AED),
+                                : const Color(0xFF22D3EE),
                             size: 26,
                           ),
                         ),
@@ -276,7 +276,7 @@ class _ListeScreenState extends State<ListeScreen>
                                   fontStyle: _listening && _heard.isNotEmpty
                                       ? FontStyle.italic
                                       : FontStyle.normal,
-                                  color: Colors.grey.shade600),
+                                  color: Colors.grey.shade400),
                             ),
                           ],
                         ),
@@ -298,7 +298,7 @@ class _ListeScreenState extends State<ListeScreen>
                       alignment: Alignment.centerLeft,
                       child: Text(_erreur!,
                           style: const TextStyle(
-                              fontSize: 12.5, color: Color(0xFFB91C1C))),
+                              fontSize: 12.5, color: Color(0xFFFCA5A5))),
                     ),
                   ],
                 ],
@@ -311,7 +311,7 @@ class _ListeScreenState extends State<ListeScreen>
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(
                 'La dictée vocale nécessite Safari (iPhone) ou Chrome. Le bouton sera actif là.',
-                style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 11.5, color: Colors.grey.shade400),
               ),
             ),
           ],
@@ -332,7 +332,7 @@ class _ListeScreenState extends State<ListeScreen>
                         hintText: 'Ajouter un article…',
                         isDense: true,
                         filled: true,
-                        fillColor: const Color(0xFFF3F4F6),
+                        fillColor: const Color(0xFF1B2547),
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 12),
                         border: OutlineInputBorder(
@@ -372,7 +372,7 @@ class _ListeScreenState extends State<ListeScreen>
                   style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: Colors.grey.shade600)),
+                      color: Colors.grey.shade400)),
             ),
           ),
           Wrap(
@@ -380,7 +380,7 @@ class _ListeScreenState extends State<ListeScreen>
             runSpacing: 8,
             children: suggestions
                 .map((s) => ActionChip(
-                      avatar: const Icon(Icons.add, size: 15, color: Color(0xFF7C3AED)),
+                      avatar: const Icon(Icons.add, size: 15, color: Color(0xFF22D3EE)),
                       label: Text(s),
                       onPressed: () => widget.onAdd(s, _qty),
                     ))
@@ -398,7 +398,7 @@ class _ListeScreenState extends State<ListeScreen>
                     style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: Colors.grey.shade600)),
+                        color: Colors.grey.shade400)),
               ),
             ),
           ...widget.cart.map((i) => Card(
@@ -408,7 +408,7 @@ class _ListeScreenState extends State<ListeScreen>
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF5F3FF),
+                      color: const Color(0xFF1B2547),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     alignment: Alignment.center,
@@ -422,11 +422,11 @@ class _ListeScreenState extends State<ListeScreen>
                       Text('×${i["qty"]}',
                           style: const TextStyle(
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF7C3AED))),
+                              color: Color(0xFF22D3EE))),
                       if (widget.onRemove != null)
                         IconButton(
                           icon: Icon(Icons.delete_outline,
-                              size: 20, color: Colors.grey.shade500),
+                              size: 20, color: Colors.grey.shade400),
                           tooltip: 'Retirer',
                           onPressed: () =>
                               widget.onRemove!(i["name"] as String),
@@ -447,10 +447,10 @@ class _ListeScreenState extends State<ListeScreen>
                     Text('Liste vide',
                         style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: Colors.grey.shade700)),
+                            color: Colors.grey.shade300)),
                     const SizedBox(height: 4),
                     Text('Dictez ou touchez une suggestion ci-dessus 👆',
-                        style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600)),
+                        style: TextStyle(fontSize: 12.5, color: Colors.grey.shade400)),
                   ],
                 ),
               ),
