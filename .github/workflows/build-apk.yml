@@ -1,4 +1,4 @@
-name: Publier Budget Dream (web iPhone)
+name: Publier Budget Dream (web iPhone + SEO)
 
 on:
   push:
@@ -39,14 +39,206 @@ jobs:
 
       - name: Compiler la version web
         working-directory: ${{ env.PROJ }}
-        run: flutter build web --release --base-href /${{ github.event.repository.name }}/
+        run: flutter build web --release --base-href /Budget-Dream/
 
-      - name: Titre Budget Dream
+      - name: SEO GEO PWA - ecrire les fichiers du site
         working-directory: ${{ env.PROJ }}
         run: |
-          sed -i 's|<title>budget_dream_app</title>|<title>Budget Dream</title>|' build/web/index.html || true
-          sed -i 's|name="apple-mobile-web-app-title" content="budget_dream_app"|name="apple-mobile-web-app-title" content="Budget Dream"|' build/web/index.html || true
-          sed -i 's|content="A new Flutter project."|content="Budget Dream — optimisez vos courses selon votre budget."|' build/web/index.html || true
+          cat > build/web/index.html <<'IDX_EOF'
+          <!DOCTYPE html>
+          <html lang="fr">
+          <head>
+            <base href="/Budget-Dream/">
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+
+            <title>Budget Dream — Gérez votre budget courses, gratuitement</title>
+            <meta name="description" content="Budget Dream est une application web gratuite et en français pour gérer son budget courses : listes de courses intelligentes, simulation de panier, vrais prix relevés en magasin en France (Open Prices) et données produits Open Food Facts.">
+            <meta name="robots" content="index, follow">
+            <meta name="author" content="Solaris2027">
+            <link rel="canonical" href="https://solaris2027.github.io/Budget-Dream/">
+            <meta name="theme-color" content="#0A1128">
+
+            <!-- Partage sur les réseaux sociaux (Facebook, WhatsApp, LinkedIn) -->
+            <meta property="og:type" content="website">
+            <meta property="og:site_name" content="Budget Dream">
+            <meta property="og:title" content="Budget Dream — Gérez votre budget courses, gratuitement">
+            <meta property="og:description" content="Listes de courses intelligentes, simulation de panier selon votre budget, vrais prix relevés en magasin. Gratuit, en français, sans installation.">
+            <meta property="og:url" content="https://solaris2027.github.io/Budget-Dream/">
+            <meta property="og:locale" content="fr_FR">
+            <meta property="og:image" content="https://solaris2027.github.io/Budget-Dream/icons/Icon-512.png">
+
+            <!-- Partage sur X (Twitter) -->
+            <meta name="twitter:card" content="summary">
+            <meta name="twitter:title" content="Budget Dream — Gérez votre budget courses, gratuitement">
+            <meta name="twitter:description" content="Application web gratuite : listes de courses, simulation de panier, vrais prix en France (Open Prices).">
+            <meta name="twitter:image" content="https://solaris2027.github.io/Budget-Dream/icons/Icon-512.png">
+
+            <!-- Installation sur l ecran d accueil (iPhone et Android) -->
+            <meta name="mobile-web-app-capable" content="yes">
+            <meta name="apple-mobile-web-app-capable" content="yes">
+            <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+            <meta name="apple-mobile-web-app-title" content="Budget Dream">
+            <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+            <link rel="icon" type="image/png" href="favicon.png">
+            <link rel="manifest" href="manifest.json">
+
+            <!-- Google Search Console : collez ici la balise de verification fournie par Google, par exemple :
+            <meta name="google-site-verification" content="VOTRE_CODE_ICI" />
+            Voir le guide, chapitre 2.3. -->
+
+            <!-- Donnees structurees : aident Google ET les assistants IA a comprendre le site -->
+            <script type="application/ld+json">
+            {
+              "@context": "https://schema.org",
+              "@type": "WebApplication",
+              "name": "Budget Dream",
+              "url": "https://solaris2027.github.io/Budget-Dream/",
+              "description": "Application web gratuite et en français pour gérer son budget courses : listes de courses intelligentes, simulation de panier selon le budget disponible, vrais prix relevés en magasin en France (Open Prices), données produits Open Food Facts.",
+              "applicationCategory": "FinanceApplication",
+              "operatingSystem": "Web (iOS, Android, Windows, macOS, Linux)",
+              "browserRequirements": "Nécessite un navigateur moderne avec JavaScript",
+              "inLanguage": "fr-FR",
+              "isAccessibleForFree": true,
+              "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+              "author": { "@type": "Person", "name": "Solaris2027", "url": "https://github.com/Solaris2027" },
+              "featureList": "Listes de courses intelligentes, Simulation de panier selon votre budget, Vrais prix relevés en magasin (Open Prices), Données produits Open Food Facts, Suivi des dépenses",
+              "keywords": "budget, courses, économies, budget courses, liste de courses, prix des produits, France, application gratuite"
+            }
+            </script>
+          </head>
+          <body>
+            <noscript>
+              <div style="max-width:680px;margin:40px auto;padding:0 20px;font-family:Arial,Helvetica,sans-serif;color:#1a2233;line-height:1.6;">
+                <h1 style="font-size:28px;">Budget Dream</h1>
+                <p><strong>Budget Dream</strong> est une application web <strong>gratuite et en français</strong> qui vous aide à maîtriser votre budget courses. Elle fonctionne directement dans le navigateur, sur iPhone, Android et ordinateur, sans installation ni compte obligatoire.</p>
+                <h2 style="font-size:20px;">Ce que vous pouvez faire</h2>
+                <ul>
+                  <li>Préparer des <strong>listes de courses intelligentes</strong> selon votre budget du moment ;</li>
+                  <li>Simuler votre <strong>panier avant de passer à la caisse</strong> et vérifier que vous restez dans le budget ;</li>
+                  <li>Consulter les <strong>vrais prix relevés en magasin</strong> en France grâce au projet Open Prices ;</li>
+                  <li>Accéder aux <strong>données produits</strong> d'Open Food Facts (ingrédients, Nutri-Score) ;</li>
+                  <li>Suivre vos dépenses dans le temps et repérer les postes qui augmentent.</li>
+                </ul>
+                <h2 style="font-size:20px;">Sources des données</h2>
+                <p>Les prix et les produits affichés proviennent des projets libres <a href="https://prices.openfoodfacts.org/">Open Prices</a> et <a href="https://world.openfoodfacts.org/">Open Food Facts</a>, alimentés par des volontaires et réutilisés sous licence ODbL.</p>
+                <p><a href="https://solaris2027.github.io/Budget-Dream/confidentialite.html">Politique de confidentialité</a> · <a href="https://github.com/Solaris2027/Budget-Dream">Code source sur GitHub</a></p>
+                <p><em>Cette page est la description textuelle de l'application. Activez JavaScript puis rechargez la page pour ouvrir Budget Dream.</em></p>
+              </div>
+            </noscript>
+            <script src="flutter_bootstrap.js" async></script>
+          </body>
+          </html>
+          IDX_EOF
+          cat > build/web/manifest.json <<'MAN_EOF'
+          {
+            "name": "Budget Dream",
+            "short_name": "Budget Dream",
+            "description": "Application gratuite pour gérer votre budget courses : listes intelligentes, simulation de panier, vrais prix en magasin.",
+            "lang": "fr-FR",
+            "start_url": ".",
+            "scope": ".",
+            "display": "standalone",
+            "orientation": "portrait-primary",
+            "background_color": "#0A1128",
+            "theme_color": "#0A1128",
+            "categories": ["finance", "shopping", "productivity"],
+            "icons": [
+              { "src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png" },
+              { "src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png" },
+              { "src": "icons/Icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+              { "src": "icons/Icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+            ]
+          }
+          MAN_EOF
+          cat > build/web/robots.txt <<'ROB_EOF'
+          # Budget Dream - autoriser tous les robots de recherche
+          User-agent: *
+          Allow: /
+
+          Sitemap: https://solaris2027.github.io/Budget-Dream/sitemap.txt
+          ROB_EOF
+          cat > build/web/sitemap.txt <<'SMP_EOF'
+          https://solaris2027.github.io/Budget-Dream/
+          https://solaris2027.github.io/Budget-Dream/confidentialite.html
+          SMP_EOF
+          cat > build/web/llms.txt <<'LLM_EOF'
+          # Budget Dream
+
+          > Application web gratuite et en français pour gérer son budget courses : listes de courses intelligentes, simulation de panier selon le budget disponible, vrais prix relevés en magasin en France (Open Prices) et données produits Open Food Facts.
+
+          Budget Dream est une application web qui fonctionne directement dans le navigateur (iPhone, Android, Windows, macOS, Linux), sans installation et sans compte obligatoire. Elle aide à décider quoi acheter selon le budget du moment, à estimer le total du panier avant la caisse et à suivre les dépenses dans le temps. Le projet est libre et son code source est public sur GitHub.
+
+          ## Application
+
+          - [Budget Dream](https://solaris2027.github.io/Budget-Dream/) : ouvrir l'application web (gratuite, en français)
+          - [Politique de confidentialité](https://solaris2027.github.io/Budget-Dream/confidentialite.html) : l'application ne collecte aucune donnée personnelle ; les réglages restent dans le navigateur
+          - [Code source](https://github.com/Solaris2027/Budget-Dream) : dépôt GitHub public du projet
+
+          ## Sources de données
+
+          - [Open Prices](https://prices.openfoodfacts.org/) : vrais prix relevés en magasin par des volontaires (licence ODbL)
+          - [Open Food Facts](https://world.openfoodfacts.org/) : base de données mondiale des produits alimentaires (licence ODbL)
+          LLM_EOF
+          cat > build/web/confidentialite.html <<'PRV_EOF'
+          <!DOCTYPE html>
+          <html lang="fr">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Politique de confidentialité — Budget Dream</title>
+          <meta name="description" content="Politique de confidentialité de Budget Dream : aucune donnée personnelle collectée par l'application elle-même, réglages stockés localement dans votre navigateur, compte Open Food Facts facultatif.">
+          <meta name="robots" content="index, follow">
+          <link rel="canonical" href="https://solaris2027.github.io/Budget-Dream/confidentialite.html">
+          <style>
+            body { background:#0A1128; color:#E8EEFF; font-family:Arial,Helvetica,sans-serif; line-height:1.65; margin:0; padding:0; }
+            .page { max-width:760px; margin:0 auto; padding:32px 20px 60px; }
+            h1 { font-size:26px; color:#22D3EE; margin:8px 0 4px; }
+            h2 { font-size:19px; color:#22D3EE; margin-top:28px; }
+            a { color:#7DD3FC; }
+            .maj { color:#8FA3C8; font-size:14px; margin-bottom:24px; }
+            ul { padding-left:22px; }
+            .footer { margin-top:40px; border-top:1px solid #233257; padding-top:16px; color:#8FA3C8; font-size:14px; }
+          </style>
+          </head>
+          <body>
+          <div class="page">
+          <h1>Politique de confidentialité</h1>
+          <p class="maj">Dernière mise à jour : décembre 2026</p>
+
+          <p>Budget Dream est une application web gratuite qui fonctionne entièrement dans votre navigateur. Cette page explique, en termes simples, ce qui se passe avec vos données quand vous utilisez Budget Dream.</p>
+
+          <h2>1. Aucune donnée collectée par Budget Dream</h2>
+          <p>Budget Dream ne possède pas de serveur qui lui est propre et ne collecte, ne vend et ne transmet aucune donnée personnelle : pas de compte à créer chez Budget Dream, pas de publicité, pas de traqueur publicitaire, pas d'outil de mesure d'audience.</p>
+
+          <h2>2. Vos données restent dans votre navigateur</h2>
+          <p>Vos budgets, vos listes et vos réglages sont enregistrés localement dans votre navigateur, c'est-à-dire sur votre appareil. Ils ne quittent pas votre appareil. Si vous effacez les données de navigation de votre navigateur, ces informations seront effacées avec : pensez à les sauvegarder si elles vous sont importantes.</p>
+
+          <h2>3. Compte Open Food Facts (facultatif)</h2>
+          <p>Si vous choisissez de contribuer des prix ou des produits, vous pouvez vous connecter avec un compte <a href="https://world.openfoodfacts.org/">Open Food Facts</a>, un compte gratuit et indépendant. Cette connexion est facultative : l'application s'utilise entièrement sans compte.</p>
+          <ul>
+            <li>Vos identifiants Open Food Facts sont conservés uniquement dans votre navigateur, pour rester connecté.</li>
+            <li>Vos contributions (prix, produits, magasins, photos) sont publiées sur les bases de données publiques Open Food Facts et Open Prices, selon leurs propres conditions d'utilisation, visibles sur leur site.</li>
+          </ul>
+
+          <h2>4. Sources de données publiques</h2>
+          <p>Les produits et les prix affichés proviennent des bases libres <a href="https://world.openfoodfacts.org/">Open Food Facts</a> et <a href="https://prices.openfoodfacts.org/">Open Prices</a>, réutilisées selon la licence ODbL. Ces projets appliquent leurs propres politiques de confidentialité, que nous vous invitons à consulter.</p>
+
+          <h2>5. Hébergement du site</h2>
+          <p>L'application est hébergée par GitHub Pages (GitHub, Inc.). Comme pour tout site web, l'hébergeur peut journaliser des informations techniques (adresse IP, type de navigateur) lors de vos visites, conformément à ses propres conditions. Budget Dream n'a pas accès à ces journaux à titre personnel.</p>
+
+          <h2>6. Vos droits (RGPD)</h2>
+          <p>Budget Dream ne collectant pas de données personnelles, l'application n'effectue aucun traitement de données personnelles. Pour toute question liée à vos contributions Open Food Facts, adressez-vous directement au projet Open Food Facts. Pour toute question sur cette page, vous pouvez ouvrir une « issue » sur le dépôt GitHub du projet.</p>
+
+          <div class="footer">
+            <a href="https://solaris2027.github.io/Budget-Dream/">Retour à Budget Dream</a> ·
+            <a href="https://github.com/Solaris2027/Budget-Dream">Code source sur GitHub</a>
+          </div>
+          </div>
+          </body>
+          </html>
+          PRV_EOF
 
       - uses: actions/configure-pages@v5
 
