@@ -84,9 +84,9 @@ jobs:
             <link rel="icon" type="image/png" href="favicon.png">
             <link rel="manifest" href="manifest.json">
 
-            <!-- Google Search Console : collez ici la balise de verification fournie par Google, par exemple :
-            <meta name="google-site-verification" content="VOTRE_CODE_ICI" />
-            Voir le guide, chapitre 2.3. -->
+            <!-- Verification Google / Bing : la balise ci-dessous est inseree automatiquement
+                 par le workflow depuis le fichier google-verification.txt a la racine du depot. -->
+            <!-- BALISE_GOOGLE_ICI -->
 
             <!-- Donnees structurees : aident Google ET les assistants IA a comprendre le site -->
             <script type="application/ld+json">
@@ -239,6 +239,26 @@ jobs:
           </body>
           </html>
           PRV_EOF
+
+      - name: Balises de verification (Google Search Console, Bing...)
+        working-directory: ${{ env.PROJ }}
+        run: |
+          VERIF="${{ github.workspace }}/google-verification.txt"
+          if [ ! -f "$VERIF" ]; then
+            echo "Pas de fichier google-verification.txt a la racine du depot : etape ignoree."
+            exit 0
+          fi
+          n=0
+          while IFS= read -r line || [ -n "$line" ]; do
+            TAG=$(printf '%s' "$line" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+            [ -z "$TAG" ] && continue
+            case "$TAG" in "#"*) continue ;; esac
+            SAFE=$(printf '%s' "$TAG" | sed -e 's/[&\\]/\\&/g')
+            sed -i "s|<!-- BALISE_GOOGLE_ICI -->|$SAFE\n<!-- BALISE_GOOGLE_ICI -->|" build/web/index.html
+            n=$((n+1))
+            echo "Balise inseree : $TAG"
+          done < "$VERIF"
+          echo "Total : $n balise(s) de verification inseree(s) dans index.html"
 
       - uses: actions/configure-pages@v5
 
