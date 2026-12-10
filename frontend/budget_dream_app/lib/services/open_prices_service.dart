@@ -402,6 +402,9 @@ class OpenPricesService {
           if (p.enFrance) out.add(p); // l'app cible la France
         }
       }
+      // L'API ignore le paramètre ordering → tri local du plus récent
+      // au plus ancien (dates yyyy-MM-dd : le tri alphabétique suffit).
+      out.sort((a, b) => b.date.compareTo(a.date));
       return out;
     } catch (_) {
       return [];
