@@ -1,4 +1,12 @@
-import 'dart:math' as math;
+---
+> **© 2026 Noemie — Budget Dream. Tous droits réservés.**
+>
+> Ce projet et son code source sont la propriété exclusive de
+> leur auteure. Toute copie, réutilisation ou diffusion sans
+> autorisation écrite est interdite. Le nom « Budget Dream »
+> est réservé en vue de son exploitation commerciale.
+---
+> import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
