@@ -1,10 +1,15 @@
-/// Écran Banque — Budget Dream V3 (module M11 : connexion bancaire).
+/// Écran Banque — Budget Dream V3 (module M11 : connexion bancaire + import).
 ///
-/// Flux DSP2 via agrégateur (mock en démo / Powens en prod) :
-///   1. [Connecter ma banque] -> POST /api/bank/webview (session créée)
-///   2. (mock) finalisation immédiate ; (powens) webview SCA puis deep link
-///   3. Comptes + transactions importés, catégorisés automatiquement
-///   4. Synthèse budgétaire alimentant le module Budget (M1)
+/// Deux façons de voir ses finances :
+///   A. Connexion DSP2 via agrégateur (mock en démo / Powens en prod) :
+///      1. [Connecter ma banque] -> POST /api/bank/webview (session créée)
+///      2. (mock) finalisation immédiate ; (powens) webview SCA puis deep link
+///      3. Comptes + transactions importés, catégorisés automatiquement
+///      4. Synthèse budgétaire alimentant le module Budget (M1)
+///   B. Import de relevé SANS connexion : l'utilisateur exporte un fichier
+///      CSV/OFX/QIF depuis sa banque en ligne et l'importe ici. Lecture et
+///      analyse 100 % locales dans le navigateur (aucun envoi de données,
+///      RGPD), stockage dans le navigateur, fusion avec dédoublonnage.
 ///
 /// Aucun identifiant bancaire n'est saisi dans l'app : conformité DSP2.
 import 'package:flutter/material.dart';
@@ -12,6 +17,8 @@ import 'package:intl/intl.dart';
 
 import '../models/bank.dart';
 import '../services/bank_service.dart';
+import '../services/statement_import_service.dart';
+import '../services/statement_parser.dart';
 
 class BanqueScreen extends StatefulWidget {
   const BanqueScreen({super.key});
@@ -22,13 +29,19 @@ class BanqueScreen extends StatefulWidget {
 
 class _BanqueScreenState extends State<BanqueScreen> {
   static const violet = Color(0xFF2563EB);
-  static final euro = NumberFormat.currency(locale: 'fr_FR', symbol: '€', decimalDigits: 2);
+  static final euro = NumberFormat.currency(
+    locale: 'fr_FR',
+    symbol: '€',
+    decimalDigits: 2,
+  );
 
   bool _loading = true;
   bool _connecting = false;
+  bool _importing = false;
   BankStatus? _status;
   List<ConnectedAccount> _accounts = [];
   List<ConnectedTransaction> _transactions = [];
+  List<ConnectedTransaction> _imported = [];
   BudgetSummary? _summary;
   String? _error;
 
@@ -50,7 +63,11 @@ class _BanqueScreenState extends State<BanqueScreen> {
       BudgetSummary? summary;
       if (accounts.isNotEmpty) {
         final now = DateTime.now();
-        final start = DateTime(now.year, now.month - 2, 1).toIso8601String().substring(0, 10);
+        final start = DateTime(
+          now.year,
+          now.month - 2,
+          1,
+        ).toIso8601String().substring(0, 10);
         final end = now.toIso8601String().substring(0, 10);
         summary = await BankService.budgetSummary(start, end);
       }
@@ -59,6 +76,7 @@ class _BanqueScreenState extends State<BanqueScreen> {
         _status = status;
         _accounts = accounts;
         _transactions = transactions;
+        _imported = StatementImportService.loadTxs().map(_toConnected).toList();
         _summary = summary;
         _loading = false;
       });
@@ -71,6 +89,16 @@ class _BanqueScreenState extends State<BanqueScreen> {
     }
   }
 
+  /// Convertit une opération importée pour réutiliser l'affichage commun.
+  ConnectedTransaction _toConnected(StatementTx t) => ConnectedTransaction(
+    id: 'import-${t.key}',
+    accountId: 'import',
+    label: t.label,
+    amount: t.amount,
+    date: t.date,
+    category: t.category,
+  );
+
   /// Connexion : en mode mock, session + finalisation immédiate.
   /// En mode powens, il faudra ouvrir la webview SCA puis rappeler finalize
   /// avec le connection_uuid du deep link (voir README V3, étape webview).
@@ -78,22 +106,96 @@ class _BanqueScreenState extends State<BanqueScreen> {
     setState(() => _connecting = true);
     try {
       final sessionId = await BankService.startConnection(null);
-      await Future.delayed(const Duration(milliseconds: 600)); // temps d'auth simulée
+      await Future.delayed(
+        const Duration(milliseconds: 600),
+      ); // temps d'auth simulée
       await BankService.finalize(sessionId);
       await _refresh();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('🎉 Banque connectée — comptes et transactions importés')),
+          const SnackBar(
+            content: Text(
+              '🎉 Banque connectée — comptes et transactions importés',
+            ),
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Connexion échouée : $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Connexion échouée : $e')));
       }
     } finally {
       if (mounted) setState(() => _connecting = false);
+    }
+  }
+
+  /// Import d'un relevé bancaire (CSV, OFX, QIF) — 100 % local.
+  Future<void> _importerReleve() async {
+    setState(() => _importing = true);
+    try {
+      final parsed = await StatementImportService.pickAndParse();
+      if (!mounted) return;
+      final added = StatementImportService.merge(parsed);
+      await _refresh();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            added > 0 ? '✅ $added opération(s) importée(s)' : 'Rien de nouveau : toutes ces opérations étaient déjà importées',
+          ),
+        ),
+      );
+    } on FormatException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Import impossible. Vérifiez que le fichier est un export '
+              'CSV ou OFX de votre banque, puis réessayez.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  /// Efface toutes les opérations importées (confirmation demandée).
+  Future<void> _clearImports() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Effacer les relevés importés ?'),
+        content: const Text(
+          'Toutes les opérations importées depuis vos fichiers seront '
+          'supprimées de cet appareil. Cette action est irréversible.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Tout effacer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    StatementImportService.clear();
+    await _refresh();
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Relevés importés effacés')));
     }
   }
 
@@ -106,18 +208,46 @@ class _BanqueScreenState extends State<BanqueScreen> {
         foregroundColor: Colors.white,
         actions: [
           if (_accounts.isNotEmpty) ...[
-            IconButton(icon: const Icon(Icons.sync), tooltip: 'Synchroniser', onPressed: _sync),
-            IconButton(icon: const Icon(Icons.link_off), tooltip: 'Déconnecter', onPressed: _disconnect),
+            IconButton(
+              icon: const Icon(Icons.sync),
+              tooltip: 'Synchroniser',
+              onPressed: _sync,
+            ),
+            IconButton(
+              icon: const Icon(Icons.link_off),
+              tooltip: 'Déconnecter',
+              onPressed: _disconnect,
+            ),
           ],
         ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? _ErrorView(message: _error!, onRetry: _refresh)
-              : _accounts.isEmpty
-                  ? _EmptyState(mode: _status?.mode ?? 'mock', connecting: _connecting, onConnect: _connect)
-                  : _buildConnected(context),
+          ? _ErrorView(message: _error!, onRetry: _refresh)
+          : _accounts.isEmpty
+          ? _buildNoBank(context)
+          : _buildConnected(context),
+    );
+  }
+
+  // ---------- Vue sans banque connectée ----------
+  Widget _buildNoBank(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _EmptyState(
+          mode: _status?.mode ?? 'mock',
+          connecting: _connecting,
+          importing: _importing,
+          onConnect: _connect,
+          onImport: _importerReleve,
+        ),
+        if (_imported.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _importsSection(context),
+        ],
+      ],
     );
   }
 
@@ -137,12 +267,23 @@ class _BanqueScreenState extends State<BanqueScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Solde total', style: TextStyle(color: Colors.white70)),
-                  Text(euro.format(totalBalance),
-                      style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Solde total',
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                  Text(
+                    euro.format(totalBalance),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 4),
-                  Text('${_accounts.length} compte(s) — mode ${_status?.mode ?? "?"}',
-                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  Text(
+                    '${_accounts.length} compte(s) — mode ${_status?.mode ?? "?"}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
                 ],
               ),
             ),
@@ -158,10 +299,163 @@ class _BanqueScreenState extends State<BanqueScreen> {
           const SizedBox(height: 12),
 
           // Transactions catégorisées
-          Text('Transactions récentes', style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            'Transactions récentes',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
           ..._transactions.take(30).map(_transactionTile),
+
+          // Relevés importés localement (sans connexion bancaire)
+          const SizedBox(height: 16),
+          _importsSection(context),
         ],
+      ),
+    );
+  }
+
+  /// Section « Mes relevés importés » : synthèse + opérations + boutons.
+  Widget _importsSection(BuildContext context) {
+    if (_imported.isEmpty) return const SizedBox.shrink();
+
+    var revenus = 0.0;
+    var depenses = 0.0;
+    final byCat = <String, double>{};
+    for (final t in _imported) {
+      if (t.amount >= 0) {
+        revenus += t.amount;
+      } else {
+        depenses += t.amount.abs();
+        final c = (t.category == null || t.category!.isEmpty)
+            ? 'Autres'
+            : t.category!;
+        byCat[c] = (byCat[c] ?? 0) + t.amount.abs();
+      }
+    }
+    final net = revenus - depenses;
+    final dates = _imported.map((t) => t.date).toList()..sort();
+    final periode = 'du ${_fmtDate(dates.first)} au ${_fmtDate(dates.last)}';
+    final cats = byCat.keys.toList()
+      ..sort((a, b) => (byCat[b] ?? 0).compareTo(byCat[a] ?? 0));
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.upload_file, color: violet),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Mes relevés importés (${_imported.length})',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Tout effacer',
+                  onPressed: _clearImports,
+                ),
+              ],
+            ),
+            Text(
+              periode,
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _kv('Revenus', euro.format(revenus), Colors.green),
+                _kv('Dépenses', euro.format(depenses), Colors.red.shade400),
+                _kv(
+                  'Net',
+                  euro.format(net),
+                  net >= 0 ? Colors.green : Colors.red,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (cats.isNotEmpty) ...[
+              const Text(
+                'Dépenses par catégorie',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              ),
+              const SizedBox(height: 6),
+              ...cats
+                  .take(5)
+                  .map(
+                    (c) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              c,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                          Text(
+                            euro.format(byCat[c] ?? 0),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              const SizedBox(height: 8),
+            ],
+            Text(
+              'Analyse 100 % locale : vos fichiers et vos données restent '
+              'dans votre navigateur, rien n\'est envoyé sur Internet.',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+            ),
+            const Divider(height: 24),
+            Text('Opérations', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            ..._imported.take(15).map(_transactionTile),
+            if (_imported.length > 15)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '… et ${_imported.length - 15} opération(s) plus ancienne(s)',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                ),
+              ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _importing ? null : _importerReleve,
+              icon: _importing
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.upload_file),
+              label: Text(
+                _importing
+                    ? 'Import en cours…'
+                    : 'Importer un autre relevé (CSV, OFX)',
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Astuce : dans votre banque en ligne, menu « Relevés » puis '
+              '« Télécharger » au format CSV ou OFX.',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -171,14 +465,20 @@ class _BanqueScreenState extends State<BanqueScreen> {
     return Card(
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: isSavings ? Colors.green.shade50 : violet.withValues(alpha: 0.1),
-          child: Icon(isSavings ? Icons.savings : Icons.account_balance,
-              color: isSavings ? Colors.green : violet),
+          backgroundColor: isSavings
+              ? Colors.green.shade50
+              : violet.withValues(alpha: 0.1),
+          child: Icon(
+            isSavings ? Icons.savings : Icons.account_balance,
+            color: isSavings ? Colors.green : violet,
+          ),
         ),
         title: Text(a.label),
         subtitle: a.ibanMasked != null ? Text(a.ibanMasked!) : null,
-        trailing: Text(euro.format(a.balance),
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+        trailing: Text(
+          euro.format(a.balance),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+        ),
       ),
     );
   }
@@ -190,26 +490,37 @@ class _BanqueScreenState extends State<BanqueScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Budget automatique (3 mois)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const Text(
+              'Budget automatique (3 mois)',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _kv('Revenus', euro.format(s.income), Colors.green),
                 _kv('Dépenses', euro.format(s.expenses), Colors.red.shade400),
-                _kv('Net', euro.format(s.net), s.net >= 0 ? Colors.green : Colors.red),
+                _kv(
+                  'Net',
+                  euro.format(s.net),
+                  s.net >= 0 ? Colors.green : Colors.red,
+                ),
               ],
             ),
             const Divider(height: 24),
             ...s.byCategory.take(5).map((c) {
-              final color = Colors.primaries[s.byCategory.indexOf(c) % Colors.primaries.length];
+              final color = Colors
+                  .primaries[s.byCategory.indexOf(c) % Colors.primaries.length];
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
                   children: [
                     SizedBox(
                       width: 110,
-                      child: Text(c.category, style: const TextStyle(fontSize: 13)),
+                      child: Text(
+                        c.category,
+                        style: const TextStyle(fontSize: 13),
+                      ),
                     ),
                     Expanded(
                       child: ClipRRect(
@@ -225,9 +536,14 @@ class _BanqueScreenState extends State<BanqueScreen> {
                     const SizedBox(width: 8),
                     SizedBox(
                       width: 80,
-                      child: Text(euro.format(c.total),
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      child: Text(
+                        euro.format(c.total),
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -240,12 +556,19 @@ class _BanqueScreenState extends State<BanqueScreen> {
   }
 
   Widget _kv(String label, String value, Color color) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade400)),
-          Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color)),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade400)),
+      Text(
+        value,
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
+      ),
+    ],
+  );
 
   Widget _transactionTile(ConnectedTransaction t) {
     final isIncome = t.amount >= 0;
@@ -255,11 +578,24 @@ class _BanqueScreenState extends State<BanqueScreen> {
       leading: CircleAvatar(
         radius: 16,
         backgroundColor: isIncome ? Colors.green.shade50 : Colors.grey.shade100,
-        child: Text(isIncome ? '＋' : '−',
-            style: TextStyle(color: isIncome ? Colors.green : Colors.red.shade400, fontWeight: FontWeight.bold)),
+        child: Text(
+          isIncome ? '＋' : '−',
+          style: TextStyle(
+            color: isIncome ? Colors.green : Colors.red.shade400,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
       ),
-      title: Text(t.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
-      subtitle: Text('${_fmtDate(t.date)} · $cat', style: const TextStyle(fontSize: 12)),
+      title: Text(
+        t.label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 14),
+      ),
+      subtitle: Text(
+        '${_fmtDate(t.date)} · $cat',
+        style: const TextStyle(fontSize: 12),
+      ),
       trailing: Text(
         '${isIncome ? "+" : ""}${euro.format(t.amount)}',
         style: TextStyle(
@@ -289,7 +625,11 @@ class _BanqueScreenState extends State<BanqueScreen> {
       await _refresh();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(n > 0 ? '✅ $n nouvelle(s) transaction(s)' : 'Déjà à jour')),
+          SnackBar(
+            content: Text(
+              n > 0 ? '✅ $n nouvelle(s) transaction(s)' : 'Déjà à jour',
+            ),
+          ),
         );
       }
     } catch (e) {
@@ -306,21 +646,31 @@ class _BanqueScreenState extends State<BanqueScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Déconnecter la banque ?'),
         content: const Text(
-            'La connexion sera révoquée chez l\'agrégateur et toutes les données '
-            'locales seront supprimées (conformité RGPD).'),
+          'La connexion sera révoquée chez l\'agrégateur et toutes les données '
+          'locales seront supprimées (conformité RGPD).',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Déconnecter')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Déconnecter'),
+          ),
         ],
       ),
     );
     if (confirmed != true || _accounts.isEmpty) return;
     try {
-      await BankService.disconnect(_accounts.first.providerAccountId.split('-ccp').first);
+      await BankService.disconnect(
+        _accounts.first.providerAccountId.split('-ccp').first,
+      );
       await _refresh();
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Banque déconnectée, données purgées')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Banque déconnectée, données purgées')),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -335,41 +685,100 @@ class _BanqueScreenState extends State<BanqueScreen> {
 class _EmptyState extends StatelessWidget {
   final String mode;
   final bool connecting;
+  final bool importing;
   final VoidCallback onConnect;
+  final VoidCallback onImport;
 
-  const _EmptyState({required this.mode, required this.connecting, required this.onConnect});
+  const _EmptyState({
+    required this.mode,
+    required this.connecting,
+    required this.importing,
+    required this.onConnect,
+    required this.onImport,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    return Card(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Icon(Icons.account_balance, size: 72, color: Colors.grey.shade400),
+            Icon(Icons.account_balance, size: 64, color: Colors.grey.shade400),
             const SizedBox(height: 16),
-            const Text('Aucune banque connectée', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const Text(
+              'Aucune banque connectée',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 8),
             Text(
               mode == 'mock'
                   ? 'Mode démo : la connexion est simulée (aucune donnée réelle).\n'
-                      'En production, l\'authentification se fait chez votre banque\n'
-                      'via la webview sécurisée de l\'agrégateur agréé (SCA, DSP2).'
+                        'En production, l\'authentification se fait chez votre banque\n'
+                        'via la webview sécurisée de l\'agrégateur agréé (SCA, DSP2).'
                   : 'Vous allez être redirigé vers la webview sécurisée\n'
-                      'de l\'agrégateur agréé pour vous authentifier chez votre banque.\n'
-                      'Budget Dream ne voit jamais vos identifiants.',
+                        'de l\'agrégateur agréé pour vous authentifier chez votre banque.\n'
+                        'Budget Dream ne voit jamais vos identifiants.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey.shade400, fontSize: 13),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF2563EB),
+              ),
               onPressed: connecting ? null : onConnect,
               icon: connecting
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
                   : const Icon(Icons.link),
               label: Text(connecting ? 'Connexion...' : 'Connecter ma banque'),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Expanded(child: Divider()),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'OU',
+                    style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                  ),
+                ),
+                const Expanded(child: Divider()),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Sans connexion : importez simplement votre relevé bancaire.\n'
+              'Ouvrez votre banque en ligne, téléchargez-le en CSV ou OFX,\n'
+              'puis importez-le ici. Analyse 100 % locale, aucun compte requis.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: importing ? null : onImport,
+              icon: importing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.upload_file),
+              label: Text(
+                importing
+                    ? 'Import en cours…'
+                    : 'Importer un relevé (CSV, OFX)',
+              ),
             ),
           ],
         ),
@@ -396,7 +805,11 @@ class _ErrorView extends StatelessWidget {
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('Réessayer')),
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Réessayer'),
+            ),
           ],
         ),
       ),
