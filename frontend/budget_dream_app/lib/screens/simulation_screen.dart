@@ -943,6 +943,20 @@ class _FeuilleContributionState extends State<_FeuilleContribution> {
   bool _ok = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Si pas encore connecté(e), on prévient tout de suite — sinon l'envoi
+    // échouerait à la fin avec un message trompeur.
+    OpenPricesService.loadSession();
+    if (!OpenPricesService.isLogged) {
+      _msg = 'Connectez-vous d’abord à votre compte Open Food Facts '
+          '(gratuit) : fermez cette fenêtre, puis utilisez le formulaire '
+          '« Contribuer aux vrais prix » plus bas dans l’onglet.';
+      _ok = false;
+    }
+  }
+
+  @override
   void dispose() {
     _prixCtrl.dispose();
     _magCtrl.dispose();
@@ -1007,6 +1021,16 @@ class _FeuilleContributionState extends State<_FeuilleContribution> {
   }
 
   Future<void> _envoyer() async {
+    OpenPricesService.loadSession();
+    if (!OpenPricesService.isLogged) {
+      setState(() {
+        _msg = 'Connectez-vous d’abord à votre compte Open Food Facts '
+            '(gratuit) : fermez cette fenêtre, puis utilisez le formulaire '
+            '« Contribuer aux vrais prix » plus bas dans l’onglet.';
+        _ok = false;
+      });
+      return;
+    }
     final photo = _photo;
     if (photo == null) {
       setState(() { _msg = 'Choisissez d’abord une photo.'; _ok = false; });
