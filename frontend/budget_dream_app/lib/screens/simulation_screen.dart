@@ -269,12 +269,15 @@ class _SimulationScreenState extends State<SimulationScreen> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           if (widget.cart.isEmpty) _carteVide(),
-          if (widget.cart.isNotEmpty)
+          if (widget.cart.isNotEmpty) ...[
+            _carteMonPanier(),
+            const SizedBox(height: 14),
             FilledButton.icon(
               onPressed: _loading ? null : _run,
               icon: const Icon(Icons.rocket_launch),
               label: Text(_loading ? 'Calcul en cours…' : 'Comparer les 9 enseignes'),
             ),
+          ],
           const SizedBox(height: 14),
 
           _bandeauDemo(),
@@ -316,6 +319,231 @@ class _SimulationScreenState extends State<SimulationScreen> {
           ),
         ),
       );
+
+  // ------------------------------------------------------------------
+  // Panier malin : addition des courses + meilleur prix par article
+  // ------------------------------------------------------------------
+
+  /// Rapprochement flou avec le catalogue (même logique que ApiService).
+  static String? _matchProduit(String nom) {
+    final n = nom.toLowerCase().trim();
+    for (final k in demoPrix.keys) {
+      if (k.toLowerCase() == n) return k;
+    }
+    for (final k in demoPrix.keys) {
+      if (k.toLowerCase().startsWith(n)) return k;
+    }
+    for (final k in demoPrix.keys) {
+      if (n.startsWith(k.toLowerCase())) return k;
+    }
+    return null;
+  }
+
+  /// Prix unitaire d’un produit dans une enseigne, promo incluse
+  /// (même mécanique que le moteur de comparaison).
+  double _prixUnitaire(String name, String store, int qty) {
+    var p = demoPrix[name]![store]!;
+    final promo = demoPromos[name]?[store];
+    if (promo != null && qty >= (promo[0] as int)) {
+      if (promo[2] == 'pct') {
+        p *= 1 - (promo[1] as double) / 100;
+      } else {
+        p = (p - (promo[1] as double) / qty).clamp(0.0, double.infinity);
+      }
+    }
+    return p;
+  }
+
+  /// (enseigne, prix unitaire) la moins chère pour un produit du catalogue.
+  MapEntry<String, double> _meilleureEnseigne(String name, int qty) {
+    var best = demoEnseignes.first;
+    var prix = _prixUnitaire(name, best, qty);
+    for (final s in demoEnseignes.skip(1)) {
+      final p = _prixUnitaire(name, s, qty);
+      if (p < prix) {
+        prix = p;
+        best = s;
+      }
+    }
+    return MapEntry(best, prix);
+  }
+
+  /// Somme du panier dans une enseigne donnée (hors articles inconnus).
+  double _totalEnseigne(String store, List<CartItem> items) {
+    var t = 0.0;
+    for (final i in items) {
+      final k = _matchProduit(i.name);
+      if (k == null) continue;
+      t += _prixUnitaire(k, store, i.qty) * i.qty;
+    }
+    return t;
+  }
+
+  /// Carte « Mon panier » : addition instantanée, article par article,
+  /// avec l’enseigne qui propose chaque article le moins cher.
+  Widget _carteMonPanier() {
+    final items = widget.cart
+        .map((i) => CartItem(name: i['name'] as String, qty: i['qty'] as int))
+        .toList();
+
+    var totalMalin = 0.0;
+    final lignes = <Map<String, Object>>[];
+    for (final i in items) {
+      final k = _matchProduit(i.name);
+      if (k == null) {
+        lignes.add({'nom': i.name, 'qty': i.qty, 'connu': false});
+        continue;
+      }
+      final best = _meilleureEnseigne(k, i.qty);
+      totalMalin += best.value * i.qty;
+      lignes.add({
+        'nom': i.name,
+        'qty': i.qty,
+        'connu': true,
+        'enseigne': best.key,
+        'unitaire': best.value,
+        'total': best.value * i.qty,
+      });
+    }
+
+    // À titre de comparaison : tout au même endroit.
+    String? meilleurEnseigne;
+    var meilleurTotal = double.infinity;
+    for (final s in demoEnseignes) {
+      final t = _totalEnseigne(s, items);
+      if (t < meilleurTotal) {
+        meilleurTotal = t;
+        meilleurEnseigne = s;
+      }
+    }
+    final tousConnus = lignes.isNotEmpty && lignes.every((l) => l['connu'] == true);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.receipt_long, color: _c.cyan, size: 20),
+                SizedBox(width: 8),
+                Text('Mon panier, article par article',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15.5,
+                        color: _c.encre)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Vos courses s’additionnent ici : pour chaque article, '
+              'l’enseigne qui le propose le moins cher (prix de '
+              'démonstration — le comparatif complet est plus bas).',
+              style: TextStyle(fontSize: 12.5, color: _c.gris, height: 1.35),
+            ),
+            const SizedBox(height: 10),
+            for (final l in lignes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0D1530),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _c.contour),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        (l['connu'] as bool)
+                            ? Icons.check_circle
+                            : Icons.help_outline,
+                        size: 16,
+                        color: (l['connu'] as bool) ? _c.vert : _c.gris,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${l['nom']} ×${l['qty']}',
+                              style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: _c.encre),
+                            ),
+                            Text(
+                              (l['connu'] as bool)
+                                  ? 'meilleur prix : '
+                                      '${eur(l['unitaire'] as double)} chez '
+                                      '${l['enseigne']}'
+                                  : 'hors catalogue de démonstration — '
+                                      'comparé dès qu’il est connu',
+                              style: const TextStyle(
+                                  fontSize: 11.5, color: _c.gris),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (l['connu'] as bool)
+                        Text(
+                          eur(l['total'] as double),
+                          style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: _c.cyan),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            const Divider(height: 20),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Total de mon panier',
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: _c.encre)),
+                ),
+                Text(eur(totalMalin),
+                    style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: _c.cyan)),
+              ],
+            ),
+            if (tousConnus && meilleurEnseigne != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                (meilleurTotal - totalMalin) > 0.01
+                    ? 'Tout dans la même enseigne : dès ${eur(meilleurTotal)} '
+                        'chez $meilleurEnseigne. Le panier malin (meilleur '
+                        'prix de chaque article, magasins différents) coûte '
+                        '${eur(meilleurTotal - totalMalin)} de moins.'
+                    : 'Bonne nouvelle : votre panier est déjà au meilleur '
+                        'prix dans une seule enseigne ($meilleurEnseigne).',
+                style: const TextStyle(
+                    fontSize: 12.5, height: 1.4, color: _c.gris),
+              ),
+            ] else if (!tousConnus) ...[
+              const SizedBox(height: 6),
+              const Text(
+                'Certains articles ne sont pas dans le catalogue de '
+                'démonstration : le total ne les compte pas encore. '
+                '« Vérifier ma liste » plus bas utilise les vrais prix.',
+                style: TextStyle(fontSize: 12.5, height: 1.4, color: _c.gris),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _bandeauDemo() => Container(
         padding: const EdgeInsets.all(14),
