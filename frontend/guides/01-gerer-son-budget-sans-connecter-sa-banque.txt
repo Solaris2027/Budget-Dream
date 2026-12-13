@@ -1,0 +1,45 @@
+TITRE: Gérer son budget sans connecter sa banque : le guide complet (2026)
+DESCRIPTION: Oui, on peut gérer son budget sans connecter son compte : importez vos relevés CSV ou OFX, suivez vos charges récurrentes et simulez votre année. Guide simple, gratuit, en français.
+
+Gérer son budget sans connecter son compte bancaire est non seulement possible, c'est la méthode la plus confidentielle qui existe. Le principe : vous téléchargez vos relevés depuis l'espace client de votre banque, vous importez le fichier dans une application comme Budget Dream, et elle repère seule vos charges récurrentes, vos revenus réguliers et votre épargne. Vos identifiants bancaires ne sont transmis à personne, et vos données restent sur votre appareil. Ce guide vous montre les trois méthodes possibles, la marche à suivre étape par étape, et ce que ça change concrètement sur une année.
+
+## Pourquoi tant de Français gèrent leur budget sans connecter leur banque
+
+La connexion automatique de compte est devenue la norme des grandes applications de budget. Mais elle suppose de confier ses identifiants bancaires à un intermédiaire, et tout le monde ne l'accepte pas. Le sujet est réel : 24 % des Français déclarent être à découvert tous les mois ou presque, et 42 % chez les 25-34 ans, selon une enquête de l'Institut pour l'éducation financière du public (La finance pour tous, 2026). Fin 2025, 4,8 millions de personnes étaient identifiées par leur banque en situation de fragilité financière, d'après l'Observatoire de l'inclusion bancaire de la Banque de France. Beaucoup cherchent donc une méthode de gestion de budget sans synchronisation bancaire : simple, gratuite et qui respecte leur vie privée.
+
+## Les trois méthodes pour gérer son budget sans connexion bancaire
+
+Première méthode : tout saisir à la main, dépense après dépense. C'est précis, mais chronophage, et la plupart des gens abandonnent au bout de quelques semaines. Deuxième méthode : le tableur sur ordinateur. Puissant, mais illisible sur téléphone et décourageant au quotidien. Troisième méthode, celle que propose Budget Dream : importer vos relevés bancaires au format CSV ou OFX. Vous gardez la confidentialité de la saisie manuelle, sans son travail de saisie : l'application analyse le fichier dans votre navigateur, trie vos opérations et détecte automatiquement ce qui se répète. C'est le meilleur des deux mondes : ni connexion bancaire, ni saisie manuelle.
+
+## Comment importer vos relevés en 4 étapes
+
+Étape 1 : connectez-vous à l'espace client de votre banque (site web ou application), menu Téléchargements ou Relevés, et choisissez l'export au format CSV (ou OFX). Toutes les banques françaises en ligne proposent cet export. Étape 2 : ouvrez Budget Dream, onglet Banque, bouton Importer un relevé, et sélectionnez le fichier téléchargé. Étape 3 : l'analyse se fait entièrement dans votre navigateur — rien n'est envoyé sur un serveur. Étape 4 : importez un nouveau relevé chaque mois ou chaque trimestre ; les opérations déjà connues sont reconnues et les doublons ignorés automatiquement. Cinq minutes par mois suffisent.
+
+## Ce que l'application repère toute seule dans vos relevés
+
+Vos relevés contiennent des prélèvements SEPA qui se répètent : eau, électricité, gaz, internet, téléphone, assurance, mutuelle, abonnements de streaming, crèche, salle de sport. La détection automatique reconnaît les libellés identiques à intervalle régulier et à montant proche, puis les classe par catégorie : charges récurrentes, revenus récurrents (salaire, prestations, pension) et épargne récurrente (virements vers un livret ou un plan d'épargne). À partir de là, Budget Dream construit votre budget annuel : les 12 prochains mois projetés, mois par mois, avec le total de chaque poste et votre reste à vivre annuel. Vous voulez tester un scénario ? Modifiez un montant, désactivez un abonnement, ajoutez une ligne : la projection se recalcule instantanément.
+
+## Combien coûte le découvert quand on ne suit pas son budget
+
+Le manque de visibilité sur son budget a un prix concret. D'après la Banque de France (Observatoire de l'inclusion bancaire, rapport 2025), les frais d'incidents bancaires coûtent en moyenne 106 € par an aux personnes qui les subissent : agios, commissions d'intervention, rejets de prélèvement. Beaucoup de ces incidents naissent d'un scénario classique : un prélèvement récurrent oublié qui tombe au mauvais moment. Suivre son budget à partir de ses vrais relevés, avec un calendrier annuel de ses charges récurrentes, permet d'anticiper ces dates plutôt que de les subir. C'est la différence entre découvrir son découvert après coup et l'éviter avant.
+
+## Gérer son budget semaine, mois, trimestre et année
+
+Chaque horizon répond à une question différente. À la semaine : combien puis-je dépenser en courses d'ici samedi ? La simulation de panier de Budget Dream répond avant la caisse. Au mois : mes dépenses tiennent-elles dans mon budget ? Le graphique Dépenses vs Budget de l'onglet Suivi le montre en un coup d'œil. Au trimestre : mes abonnements et mes charges pèsent-ils trop lourd ? C'est le bon niveau pour résilier un contrat inutile. À l'année : est-ce que je peux financer un projet — voiture, travaux, voyage, études des enfants ? La simulation annuelle chiffre votre capacité d'épargne sur 12 mois et vous dit si votre plan tient. Un même outil, quatre réponses.
+
+## Budget Dream : gratuite, française, sans connexion bancaire
+
+Budget Dream est une application web gratuite, en français, qui fonctionne directement dans le navigateur (iPhone, Android, ordinateur), sans installation et sans compte obligatoire. Elle importe vos relevés CSV et OFX sans jamais demander vos identifiants bancaires, détecte vos charges récurrentes, projette votre année, simule votre panier de courses avant de payer et vous aide à planifier votre épargne pour vos projets. Vos données restent sur votre appareil : elles ne quittent jamais votre téléphone. Essayez-la sur solaris2027.github.io/Budget-Dream — et challengez votre banquier avec un outil simple.
+
+## Questions fréquentes
+
+Q: Est-ce vraiment plus sûr de ne pas connecter ma banque ?
+R: Oui, sur le plan de la confidentialité : vos identifiants bancaires ne sont transmis à aucun intermédiaire, aucun agrégateur ni aucun serveur. Le fichier que vous importez est analysé directement dans votre navigateur et vos données restent stockées sur votre appareil. Vous gardez le contrôle total et pouvez tout effacer quand vous voulez.
+Q: Quels formats de relevés puis-je importer ?
+R: Budget Dream accepte les exports CSV et OFX, et aussi le format QIF. Ce sont les formats proposés par toutes les banques françaises en ligne dans leur menu Téléchargements ou Relevés. L'import de relevés PDF et de relevés papier photographiés est en préparation.
+Q: Combien de temps faut-il par mois pour tenir son budget ?
+R: Environ cinq minutes : télécharger le relevé de votre banque, l'importer dans l'application, c'est tout. La détection des charges récurrentes, le classement par catégorie et la projection annuelle se font automatiquement.
+Q: Est-ce que l'application est vraiment gratuite ?
+R: Oui. Budget Dream est gratuite pour gérer son budget, importer ses relevés, simuler son panier et projeter son année. Une version Premium avec des fonctions avancées est prévue plus tard, mais l'essentiel reste gratuit, sans compte obligatoire.
+Q: Mes données bancaires sortent-elles de mon téléphone ?
+R: Non. Ni les opérations de vos relevés, ni vos montants, ni vos réglages ne sont envoyés sur un serveur : tout est calculé et stocké dans votre navigateur, sur votre appareil. Si vous effacez les données de navigation, tout est effacé avec.
