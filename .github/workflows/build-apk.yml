@@ -1,4 +1,4 @@
-name: Publier Budget Dream (web iPhone + SEO)
+name: Publier Budget Dream (web iPhone + SEO + Guides)
 
 on:
   push:
@@ -239,6 +239,198 @@ jobs:
           </body>
           </html>
           PRV_EOF
+
+      - name: Guides SEO - transformer le dossier guides/ en pages web
+        working-directory: ${{ env.PROJ }}
+        run: |
+          cat > /tmp/gen_guides.py <<'PYEOF'
+          import os, re, json, html as H, datetime
+
+          BASE = "https://solaris2027.github.io/Budget-Dream/"
+          TODAY = datetime.date.today().isoformat()
+
+          src = None
+          for c in ("guides", "../guides"):
+              if os.path.isdir(c):
+                  src = c
+                  break
+          if src is None:
+              print("Aucun dossier guides/ : etape ignoree.")
+              raise SystemExit(0)
+
+          files = sorted(f for f in os.listdir(src) if f.endswith(".txt"))
+          if not files:
+              print("Dossier guides/ vide : rien a generer.")
+              raise SystemExit(0)
+
+          CSS = (
+              "body{background:#0A1128;color:#E8EEFF;font-family:Arial,Helvetica,sans-serif;line-height:1.7;margin:0;padding:0}"
+              ".page{max-width:760px;margin:0 auto;padding:32px 20px 70px}"
+              "h1{font-size:27px;color:#22D3EE;margin:6px 0 8px;line-height:1.25}"
+              "h2{font-size:20px;color:#22D3EE;margin-top:30px}"
+              "p{margin:10px 0}"
+              "a{color:#7DD3FC}"
+              ".maj{color:#8FA3C8;font-size:14px;margin-bottom:10px}"
+              ".cartouche{background:#111A33;border:1px solid #233257;border-radius:14px;padding:16px;margin:20px 0}"
+              ".cta{display:inline-block;background:#2563EB;color:#fff !important;font-weight:700;padding:12px 20px;border-radius:14px;text-decoration:none;margin:4px 0 6px}"
+              ".petit{color:#8FA3C8;font-size:13px}"
+              ".q{font-weight:700;color:#E8EEFF;margin-top:18px}"
+              ".r{color:#C7D4EE}"
+              ".nav{margin-top:36px;border-top:1px solid #233257;padding-top:16px;color:#8FA3C8;font-size:14px}"
+              ".footer{margin-top:30px;border-top:1px solid #233257;padding-top:16px;color:#8FA3C8;font-size:13px}"
+          )
+
+          def slugify(name):
+              s = name[:-4].lower()
+              s = re.sub(r"[^a-z0-9-]+", "-", s)
+              return re.sub(r"-+", "-", s).strip("-")
+
+          def parse(path):
+              titre, desc = "", ""
+              intro, sections = [], []
+              cur = None
+              faq_mode = False
+              for ln in open(path, encoding="utf-8").read().splitlines():
+                  s = ln.strip()
+                  if not s:
+                      continue
+                  u = s.upper()
+                  if u.startswith("TITRE:"):
+                      titre = s[6:].strip()
+                  elif u.startswith("DESCRIPTION:"):
+                      desc = s[12:].strip()
+                  elif s.startswith("## "):
+                      h = s[3:].strip()
+                      cur = {"h": h, "paras": [], "faq": []}
+                      sections.append(cur)
+                      faq_mode = "question" in h.lower()
+                  elif faq_mode and cur is not None and s.startswith("Q:"):
+                      cur["faq"].append([s[2:].strip(), ""])
+                  elif faq_mode and cur is not None and s.startswith("R:"):
+                      if cur["faq"]:
+                          cur["faq"][-1][1] = s[2:].strip()
+                  elif cur is not None:
+                      cur["paras"].append(s)
+                  else:
+                      intro.append(s)
+              return titre, desc, intro, sections
+
+          def html_for(slug, titre, desc, intro, sections, prev, nxt):
+              url = BASE + "guides/" + slug + ".html"
+              e = H.escape
+              article = {
+                  "@context": "https://schema.org",
+                  "@type": "Article",
+                  "headline": titre,
+                  "description": desc,
+                  "inLanguage": "fr-FR",
+                  "datePublished": TODAY,
+                  "dateModified": TODAY,
+                  "author": {"@type": "Person", "name": "Solaris2027", "url": "https://github.com/Solaris2027"},
+                  "publisher": {"@type": "Organization", "name": "Budget Dream", "url": BASE},
+                  "mainEntityOfPage": url,
+              }
+              faq_items = []
+              for s in sections:
+                  for q, a in s["faq"]:
+                      if q and a:
+                          faq_items.append({
+                              "@type": "Question", "name": q,
+                              "acceptedAnswer": {"@type": "Answer", "text": a},
+                          })
+              schemas = ['<script type="application/ld+json">' + json.dumps(article, ensure_ascii=False) + "</script>"]
+              if faq_items:
+                  schemas.append('<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": faq_items}, ensure_ascii=False) + "</script>")
+
+              parts = []
+              parts.append("<!DOCTYPE html>")
+              parts.append('<html lang="fr"><head>')
+              parts.append('<meta charset="UTF-8">')
+              parts.append('<meta name="viewport" content="width=device-width, initial-scale=1">')
+              parts.append("<title>" + e(titre) + " | Budget Dream</title>")
+              parts.append('<meta name="description" content="' + e(desc) + '">')
+              parts.append('<meta name="robots" content="index, follow">')
+              parts.append('<link rel="canonical" href="' + url + '">')
+              parts.append('<meta property="og:type" content="article">')
+              parts.append('<meta property="og:site_name" content="Budget Dream">')
+              parts.append('<meta property="og:title" content="' + e(titre) + '">')
+              parts.append('<meta property="og:description" content="' + e(desc) + '">')
+              parts.append('<meta property="og:url" content="' + url + '">')
+              parts.append('<meta property="og:locale" content="fr_FR">')
+              parts.append("<style>" + CSS + "</style>")
+              parts.extend(schemas)
+              parts.append('</head><body><div class="page">')
+              parts.append('<p class="maj">Derniere mise a jour : ' + TODAY + ' - Guide Budget Dream</p>')
+              parts.append("<h1>" + e(titre) + "</h1>")
+              for p in intro:
+                  parts.append("<p>" + e(p) + "</p>")
+              parts.append('<div class="cartouche"><a class="cta" href="' + BASE + '">Ouvrir Budget Dream - gratuit</a>')
+              parts.append('<p class="petit">Sans compte, sans installation, vos donnees restent sur votre appareil.</p></div>')
+              for s in sections:
+                  parts.append("<h2>" + e(s["h"]) + "</h2>")
+                  for p in s["paras"]:
+                      parts.append("<p>" + e(p) + "</p>")
+                  for q, a in s["faq"]:
+                      if q and a:
+                          parts.append('<p class="q">' + e(q) + "</p>")
+                          parts.append('<p class="r">' + e(a) + "</p>")
+              nav = []
+              if prev:
+                  nav.append('<a href="' + BASE + 'guides/' + prev[0] + '.html">&larr; ' + e(prev[1]) + "</a>")
+              if nxt:
+                  nav.append('<a href="' + BASE + 'guides/' + nxt[0] + '.html">' + e(nxt[1]) + " &rarr;</a>")
+              if nav:
+                  parts.append('<p class="nav">' + " &nbsp;-&nbsp; ".join(nav) + "</p>")
+              parts.append('<p class="footer"><a href="' + BASE + '">Budget Dream</a> - <a href="' + BASE + 'confidentialite.html">Confidentialite</a> - <a href="https://github.com/Solaris2027/Budget-Dream">Code source</a></p>')
+              parts.append("</div></body></html>")
+              return "\n".join(parts)
+
+          os.makedirs("build/web/guides", exist_ok=True)
+
+          parsed = []
+          for f in files:
+              slug = slugify(f)
+              titre, desc, intro, sections = parse(os.path.join(src, f))
+              if not titre:
+                  titre = slug.replace("-", " ").capitalize()
+              if not desc:
+                  desc = titre
+              parsed.append((slug, titre, desc, intro, sections))
+
+          ok = 0
+          for i, (slug, titre, desc, intro, sections) in enumerate(parsed):
+              prev = (parsed[i - 1][0], parsed[i - 1][1]) if i > 0 else None
+              nxt = (parsed[i + 1][0], parsed[i + 1][1]) if i + 1 < len(parsed) else None
+              out = html_for(slug, titre, desc, intro, sections, prev, nxt)
+              with open("build/web/guides/" + slug + ".html", "w", encoding="utf-8") as fh:
+                  fh.write(out)
+              ok += 1
+              print("Guide genere : guides/" + slug + ".html")
+
+          sitemap_path = "build/web/sitemap.txt"
+          lines = []
+          if os.path.exists(sitemap_path):
+              lines = [l.strip() for l in open(sitemap_path, encoding="utf-8").read().splitlines() if l.strip()]
+          for slug, _, _, _, _ in parsed:
+              u = BASE + "guides/" + slug + ".html"
+              if u not in lines:
+                  lines.append(u)
+          open(sitemap_path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+          print("Sitemap : " + str(len(lines)) + " url(s).")
+
+          llm_path = "build/web/llms.txt"
+          llm = open(llm_path, encoding="utf-8").read() if os.path.exists(llm_path) else "# Budget Dream\n"
+          if "## Guides" not in llm:
+              llm += "\n## Guides\n"
+          for slug, titre, desc, _, _ in parsed:
+              ligne = "- [" + titre + "](" + BASE + "guides/" + slug + ".html) : " + desc
+              if ligne not in llm:
+                  llm += ligne + "\n"
+          open(llm_path, "w", encoding="utf-8").write(llm)
+          print("llms.txt mis a jour.")
+          print("Total : " + str(ok) + " guide(s) publie(s).")
+          PYEOF
+          python3 /tmp/gen_guides.py
 
       - name: Balises de verification (Google Search Console, Bing...)
         working-directory: ${{ env.PROJ }}
