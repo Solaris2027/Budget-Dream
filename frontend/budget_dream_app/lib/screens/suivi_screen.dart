@@ -3,10 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/product.dart';
+import 'simulation_annuelle_screen.dart';
 
 /// M7 : historique, économies cumulées, écran Premium.
 /// V5 : onglet Suivi — graphique « Dépenses vs Budget » avec
 /// sélecteur de période (semaine / mois / trimestre / année).
+/// V6 : carte « Simulation annuelle » (charges récurrentes détectées
+/// dans les relevés importés, extrapolation sur 12 mois, scénarios).
 ///
 /// Le graphique est dessiné avec CustomPaint : aucune dépendance externe
 /// n'est ajoutée au pubspec. Les barres viennent des données de démo
@@ -58,12 +61,58 @@ class SuiviScreen extends StatelessWidget {
         children: const [
           _CarteGraphique(),
           SizedBox(height: 12),
+          _CarteSimulation(),
+          SizedBox(height: 12),
           _CarteEconomies(),
           SizedBox(height: 12),
           _CarteHistorique(),
           SizedBox(height: 12),
           _CartePremium(),
         ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Carte « Simulation annuelle » : ouvre l'écran de projection sur 12 mois
+// construit à partir des charges récurrentes détectées dans les relevés
+// importés (cf. services/recurring_service.dart).
+// ---------------------------------------------------------------------------
+
+class _CarteSimulation extends StatelessWidget {
+  const _CarteSimulation();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Simulation annuelle',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const SizedBox(height: 6),
+            const Text(
+              'Eau, électricité, abonnements : vos charges récurrentes sont '
+              'repérées dans vos relevés importés, vos revenus et votre '
+              'épargne sont extrapolés sur 12 mois. Modifiez un montant ou '
+              'ajoutez vos propres données pour simuler un projet.',
+              style: TextStyle(fontSize: 12.5, color: Color(0xFF8FA3C8), height: 1.45),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const SimulationAnnuelleScreen()),
+              ),
+              icon: const Icon(Icons.calendar_month),
+              label: const Text('Ouvrir ma simulation annuelle'),
+            ),
+          ],
+        ),
       ),
     );
   }
