@@ -1,4 +1,4 @@
-/// Écran Banque — Budget Dream V3 (module M11 : connexion bancaire + import).
+/// Écran Banque — Budget Dream V4 (M11 connexion + import multi-comptes).
 ///
 /// Deux façons de voir ses finances :
 ///   A. Connexion DSP2 via agrégateur (mock en démo / Powens en prod) :
@@ -41,9 +41,12 @@ class _BanqueScreenState extends State<BanqueScreen> {
   BankStatus? _status;
   List<ConnectedAccount> _accounts = [];
   List<ConnectedTransaction> _transactions = [];
-  List<ConnectedTransaction> _imported = [];
+  List<StatementTx> _imported = [];
   BudgetSummary? _summary;
   String? _error;
+
+  /// Filtre courant : tous les comptes, ou un nom de compte précis.
+  String _filtreCompte = StatementImportService.tousLesComptes;
 
   @override
   void initState() {
@@ -76,7 +79,7 @@ class _BanqueScreenState extends State<BanqueScreen> {
         _status = status;
         _accounts = accounts;
         _transactions = transactions;
-        _imported = StatementImportService.loadTxs().map(_toConnected).toList();
+        _imported = StatementImportService.loadTxs();
         _summary = summary;
         _loading = false;
       });
@@ -88,16 +91,6 @@ class _BanqueScreenState extends State<BanqueScreen> {
       });
     }
   }
-
-  /// Convertit une opération importée pour réutiliser l'affichage commun.
-  ConnectedTransaction _toConnected(StatementTx t) => ConnectedTransaction(
-    id: 'import-${t.key}',
-    accountId: 'import',
-    label: t.label,
-    amount: t.amount,
-    date: t.date,
-    category: t.category,
-  );
 
   /// Connexion : en mode mock, session + finalisation immédiate.
   /// En mode powens, il faudra ouvrir la webview SCA puis rappeler finalize
@@ -131,18 +124,24 @@ class _BanqueScreenState extends State<BanqueScreen> {
   }
 
   /// Import d'un relevé bancaire (CSV, OFX, QIF) — 100 % local.
+  /// Le relevé est rangé dans le compte choisi avant l'ouverture du fichier.
   Future<void> _importerReleve() async {
+    final compte = await _demanderCompte();
+    if (compte == null) return; // annulé
     setState(() => _importing = true);
     try {
       final parsed = await StatementImportService.pickAndParse();
       if (!mounted) return;
-      final added = StatementImportService.merge(parsed);
+      final added =
+          StatementImportService.merge(parsed, compte: compte);
       await _refresh();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            added > 0 ? '✅ $added opération(s) importée(s)' : 'Rien de nouveau : toutes ces opérations étaient déjà importées',
+            added > 0
+                ? '✅ $added opération(s) importée(s) dans « $compte »'
+                : 'Rien de nouveau : toutes ces opérations étaient déjà importées',
           ),
         ),
       );
@@ -165,6 +164,83 @@ class _BanqueScreenState extends State<BanqueScreen> {
     } finally {
       if (mounted) setState(() => _importing = false);
     }
+  }
+
+  /// Demande dans quel compte ranger le relevé (existant ou nouveau).
+  /// Retourne null si l'utilisateur annule.
+  Future<String?> _demanderCompte() async {
+    final comptes = StatementImportService.comptes();
+    final nouveauCtrl = TextEditingController();
+    var choix = comptes.isNotEmpty
+        ? comptes.first
+        : StatementImportService.compteDefaut;
+    var creerNouveau = false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: const Text('Ranger dans quel compte ?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Vous pouvez importer plusieurs comptes : compte courant, '
+                'compte joint, livret A, PEL... Chaque relevé est rangé '
+                'dans le compte que vous choisissez ici.',
+                style: TextStyle(fontSize: 12.5, height: 1.4),
+              ),
+              const SizedBox(height: 8),
+              for (final c in comptes)
+                RadioListTile<String>(
+                  value: c,
+                  groupValue: creerNouveau ? null : choix,
+                  onChanged: (v) => setDialog(() {
+                    choix = v ?? choix;
+                    creerNouveau = false;
+                  }),
+                  title: Text(c, style: const TextStyle(fontSize: 14)),
+                  dense: true,
+                ),
+              RadioListTile<String>(
+                value: '__nouveau__',
+                groupValue: creerNouveau ? '__nouveau__' : null,
+                onChanged: (_) => setDialog(() => creerNouveau = true),
+                title: const Text('Nouveau compte...',
+                    style: TextStyle(fontSize: 14)),
+                dense: true,
+              ),
+              if (creerNouveau)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: TextField(
+                    controller: nouveauCtrl,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      hintText: 'Nom du compte (ex : Livret A)',
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Continuer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return null;
+    if (creerNouveau) {
+      final nom = nouveauCtrl.text.trim();
+      return nom.isEmpty ? StatementImportService.compteDefaut : nom;
+    }
+    return choix;
   }
 
   /// Efface toutes les opérations importées (confirmation demandée).
@@ -314,14 +390,28 @@ class _BanqueScreenState extends State<BanqueScreen> {
     );
   }
 
-  /// Section « Mes relevés importés » : synthèse + opérations + boutons.
+  /// Section « Mes relevés importés » : comptes, filtres, synthèse,
+  /// opérations, export CSV et boutons.
   Widget _importsSection(BuildContext context) {
     if (_imported.isEmpty) return const SizedBox.shrink();
+
+    final comptes = StatementImportService.comptes();
+    final filtreActif =
+        _filtreCompte != StatementImportService.tousLesComptes;
+    final visibles = filtreActif
+        ? _imported
+            .where((t) =>
+                StatementImportService.compteDe(t.key) == _filtreCompte)
+            .toList()
+        : _imported;
 
     var revenus = 0.0;
     var depenses = 0.0;
     final byCat = <String, double>{};
-    for (final t in _imported) {
+    final parCompte = <String, List<StatementTx>>{};
+    for (final t in visibles) {
+      final cpte = StatementImportService.compteDe(t.key);
+      (parCompte[cpte] ??= []).add(t);
       if (t.amount >= 0) {
         revenus += t.amount;
       } else {
@@ -333,8 +423,6 @@ class _BanqueScreenState extends State<BanqueScreen> {
       }
     }
     final net = revenus - depenses;
-    final dates = _imported.map((t) => t.date).toList()..sort();
-    final periode = 'du ${_fmtDate(dates.first)} au ${_fmtDate(dates.last)}';
     final cats = byCat.keys.toList()
       ..sort((a, b) => (byCat[b] ?? 0).compareTo(byCat[a] ?? 0));
 
@@ -364,25 +452,46 @@ class _BanqueScreenState extends State<BanqueScreen> {
                 ),
               ],
             ),
-            Text(
-              periode,
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            const SizedBox(height: 8),
+            // Filtre par compte : « Tous » ou un compte précis.
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                _kv('Revenus', euro.format(revenus), Colors.green),
-                _kv('Dépenses', euro.format(depenses), Colors.red.shade400),
-                _kv(
-                  'Net',
-                  euro.format(net),
-                  net >= 0 ? Colors.green : Colors.red,
+                ChoiceChip(
+                  label: Text('Tous (${_imported.length})'),
+                  selected: !filtreActif,
+                  onSelected: (_) => setState(() =>
+                      _filtreCompte = StatementImportService.tousLesComptes),
                 ),
+                for (final c in comptes)
+                  if (parCompte[c] != null)
+                    ChoiceChip(
+                      label: Text('$c (${parCompte[c]!.length})'),
+                      selected: _filtreCompte == c,
+                      onSelected: (_) => setState(() => _filtreCompte = c),
+                    ),
               ],
             ),
             const SizedBox(height: 12),
-            if (cats.isNotEmpty) ...[
+            if (filtreActif && visibles.isEmpty)
+              const Text('Aucune opération dans ce compte.'),
+            if (visibles.isNotEmpty) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _kv('Revenus', euro.format(revenus), Colors.green),
+                  _kv('Dépenses', euro.format(depenses),
+                      Colors.red.shade400),
+                  _kv(
+                    'Net',
+                    euro.format(net),
+                    net >= 0 ? Colors.green : Colors.red,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (cats.isNotEmpty) ...[
               const Text(
                 'Dépenses par catégorie',
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
@@ -413,48 +522,118 @@ class _BanqueScreenState extends State<BanqueScreen> {
                       ),
                     ),
                   ),
-              const SizedBox(height: 8),
-            ],
-            Text(
-              'Analyse 100 % locale : vos fichiers et vos données restent '
-              'dans votre navigateur, rien n\'est envoyé sur Internet.',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-            ),
-            const Divider(height: 24),
-            Text('Opérations', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 4),
-            ..._imported.take(15).map(_transactionTile),
-            if (_imported.length > 15)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  '… et ${_imported.length - 15} opération(s) plus ancienne(s)',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                  const SizedBox(height: 8),
+              ],
+              Text(
+                'Analyse 100 % locale : vos fichiers et vos données restent '
+                'dans votre navigateur, rien n\'est envoyé sur Internet.',
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+              ),
+              const Divider(height: 24),
+              Text(
+                filtreActif
+                    ? 'Opérations — $_filtreCompte'
+                    : 'Opérations (tous comptes)',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 4),
+              ...visibles.take(15).map(_importedTxTile),
+              if (visibles.length > 15)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '… et ${visibles.length - 15} opération(s) plus ancienne(s)',
+                    style:
+                        TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                  ),
                 ),
-              ),
+            ],
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _importing ? null : _importerReleve,
-              icon: _importing
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.upload_file),
-              label: Text(
-                _importing
-                    ? 'Import en cours…'
-                    : 'Importer un autre relevé (CSV, OFX)',
-              ),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _importing ? null : _importerReleve,
+                  icon: _importing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.upload_file),
+                  label: Text(
+                    _importing
+                        ? 'Import en cours…'
+                        : 'Importer un autre relevé (CSV, OFX)',
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: visibles.isEmpty
+                      ? null
+                      : () => StatementImportService.telechargerCsv(
+                          compte: _filtreCompte),
+                  icon: const Icon(Icons.download),
+                  label: Text(
+                    filtreActif
+                        ? 'Télécharger ce relevé (CSV)'
+                        : 'Télécharger le relevé (CSV)',
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(
               'Astuce : dans votre banque en ligne, menu « Relevés » puis '
-              '« Télécharger » au format CSV ou OFX.',
+              '« Télécharger » au format CSV ou OFX. Importez chaque compte '
+              'séparément (courant, livret...) pour tout retrouver ici.',
               style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Ligne d'une opération importée, avec son compte.
+  Widget _importedTxTile(StatementTx t) {
+    final isIncome = t.amount >= 0;
+    final cat = (t.category == null || t.category!.isEmpty)
+        ? 'Autres'
+        : t.category!;
+    final filtreActif =
+        _filtreCompte != StatementImportService.tousLesComptes;
+    return ListTile(
+      dense: true,
+      leading: CircleAvatar(
+        radius: 16,
+        backgroundColor:
+            isIncome ? Colors.green.shade50 : Colors.grey.shade100,
+        child: Text(
+          isIncome ? '＋' : '−',
+          style: TextStyle(
+            color: isIncome ? Colors.green : Colors.red.shade400,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      title: Text(
+        t.label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 14),
+      ),
+      subtitle: Text(
+        '${_fmtDate(t.date)} · $cat'
+        '${filtreActif ? '' : ' · ${StatementImportService.compteDe(t.key)}'}',
+        style: const TextStyle(fontSize: 12),
+      ),
+      trailing: Text(
+        '${isIncome ? "+" : ""}${euro.format(t.amount)}',
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: isIncome ? Colors.green : Colors.red.shade400,
         ),
       ),
     );
