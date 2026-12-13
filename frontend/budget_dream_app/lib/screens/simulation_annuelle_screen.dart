@@ -32,6 +32,10 @@ class _SimulationAnnuelleScreenState extends State<SimulationAnnuelleScreen> {
   bool _hasImport = false;
   bool _charge = false;
 
+  /// Mois de départ de la projection : les 12 mois simulés partent du
+  /// mois choisi (par défaut : le mois en cours = 12 mois glissants).
+  DateTime _debut = DateTime(DateTime.now().year, DateTime.now().month, 1);
+
   @override
   void initState() {
     super.initState();
@@ -89,6 +93,37 @@ class _SimulationAnnuelleScreenState extends State<SimulationAnnuelleScreen> {
       default:
         return 'tous les $everyMonths mois';
     }
+  }
+
+  // ---------------------------------------------------------------
+  // Période simulée (12 mois à partir du mois choisi)
+  // ---------------------------------------------------------------
+
+  static const _moisNoms = [
+    'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+    'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre',
+  ];
+
+  static const _moisAbr = [
+    'Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin',
+    'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc',
+  ];
+
+  /// Le 12e mois simulé (11 mois après le mois de départ).
+  DateTime get _fin => DateTime(_debut.year, _debut.month + 11, 1);
+
+  String _libellePeriode() =>
+      '${_moisAbr[_debut.month - 1]} ${_debut.year} à '
+      '${_moisAbr[_fin.month - 1]} ${_fin.year}';
+
+  void _choisirMois(int? mois, int? annee) {
+    setState(() {
+      _debut = DateTime(
+        annee ?? _debut.year,
+        mois ?? _debut.month,
+        1,
+      );
+    });
   }
 
   // ---------------------------------------------------------------
@@ -281,7 +316,40 @@ class _SimulationAnnuelleScreenState extends State<SimulationAnnuelleScreen> {
 
   Widget _groupe(String titre, String sousTitre, String kind, Color accent) {
     final liste = _itemsDe(kind);
-    if (liste.isEmpty) return const SizedBox.shrink();
+    if (liste.isEmpty) {
+      // Ne jamais laisser la section des revenus vide sans explication :
+      // le salaire peut être absent des relevés ou importé sur un seul mois.
+      if (kind == 'revenu') {
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titre,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 15)),
+                const SizedBox(height: 6),
+                const Text(
+                  'Aucun revenu détecté pour le moment. Si votre salaire ou '
+                  'vos aides n\'apparaissent pas dans les relevés (ou si '
+                  'vous n\'avez importé qu\'un mois), ajoutez-les à la main : '
+                  'la projection s\'en servira immédiatement.',
+                  style: TextStyle(fontSize: 13, height: 1.4),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: _ajouterManuel,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Ajouter un revenu à la main'),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      return const SizedBox.shrink();
+    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
@@ -308,22 +376,96 @@ class _SimulationAnnuelleScreenState extends State<SimulationAnnuelleScreen> {
   }
 
   // ---------------------------------------------------------------
-  // Tableau annuel (projection 12 mois à partir du mois en cours)
+  // Carte de choix de la période
+  // ---------------------------------------------------------------
+
+  Widget _cartePeriode() {
+    final annees = <int>[
+      for (var a = DateTime.now().year - 1; a <= DateTime.now().year + 3; a++) a
+    ];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Période simulée',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const SizedBox(height: 4),
+            Text(
+              '12 mois à partir de votre choix : ${_libellePeriode()}',
+              style: const TextStyle(fontSize: 11.5, color: _gris),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    value: _debut.month,
+                    decoration:
+                        const InputDecoration(labelText: 'Mois de départ'),
+                    items: [
+                      for (var m = 1; m <= 12; m++)
+                        DropdownMenuItem(
+                            value: m, child: Text(_moisNoms[m - 1])),
+                    ],
+                    onChanged: (v) => _choisirMois(v, null),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    value: _debut.year,
+                    decoration: const InputDecoration(labelText: 'Année'),
+                    items: [
+                      for (final a in annees)
+                        DropdownMenuItem(value: a, child: Text('$a')),
+                    ],
+                    onChanged: (v) => _choisirMois(null, v),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                ActionChip(
+                  label: const Text('12 mois glissants'),
+                  onPressed: () => _choisirMois(
+                      DateTime.now().month, DateTime.now().year),
+                ),
+                ActionChip(
+                  label: Text(
+                      'Année ${DateTime.now().year} (Janvier à Décembre)'),
+                  onPressed: () => _choisirMois(1, DateTime.now().year),
+                ),
+                ActionChip(
+                  label: Text(
+                      'Année ${DateTime.now().year + 1} (Janvier à Décembre)'),
+                  onPressed: () => _choisirMois(1, DateTime.now().year + 1),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------
+  // Tableau annuel (projection 12 mois à partir du mois choisi)
   // ---------------------------------------------------------------
 
   Widget _tableauAnnuelle(double revenus, double charges, double epargne,
       double reste) {
-    final now = DateTime.now();
-    const abrev = [
-      'Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin',
-      'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc',
-    ];
     final entetes = <String>[''];
     for (var m = 0; m < 12; m++) {
-      final d = DateTime(now.year, now.month + m, 1);
-      entetes.add('${abrev[d.month - 1]} ${d.year.toString().substring(2)}');
+      final d = DateTime(_debut.year, _debut.month + m, 1);
+      entetes.add('${_moisAbr[d.month - 1]} ${d.year.toString().substring(2)}');
     }
-    entetes.add('Année');
+    entetes.add('Total');
 
     TextStyle styleCell(Color c, [bool gras = false]) => TextStyle(
         fontSize: 10.5, color: c, fontWeight: gras ? FontWeight.w700 : null);
@@ -351,8 +493,8 @@ class _SimulationAnnuelleScreenState extends State<SimulationAnnuelleScreen> {
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 4),
             Text(
-              'Projection sur les 12 prochains mois, à partir de vos '
-              'charges et revenus récurrents du moment.',
+              'Projection sur 12 mois (${_libellePeriode()}), à partir de '
+              'vos charges et revenus récurrents du moment.',
               style: const TextStyle(fontSize: 11.5, color: _gris),
             ),
             const SizedBox(height: 12),
@@ -520,6 +662,8 @@ class _SimulationAnnuelleScreenState extends State<SimulationAnnuelleScreen> {
               ),
             )
           else ...[
+            _cartePeriode(),
+            const SizedBox(height: 12),
             _kpiRow(revenus, charges, epargne, reste),
             const SizedBox(height: 12),
             _tableauAnnuelle(revenus, charges, epargne, reste),
