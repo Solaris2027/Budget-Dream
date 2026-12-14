@@ -1,0 +1,45 @@
+TITRE: Connecter sa banque à une application : les vrais risques (2026)
+DESCRIPTION: Liaison bancaire DSP2 : ce que vous partagez vraiment, les risques chiffrés par la Banque de France, et l'alternative sans connexion bancaire. Guide factuel, sans peur inutile.
+
+Connecter sa banque à une application de budget est pratique et réglementé : un prestataire agréé lit vos opérations via la DSP2, et votre budget se met à jour seul. Ce confort a un prix de confiance : vous confiez l'accès à l'historique de vos comptes à un tiers, et la fraude par manipulation a atteint 516 millions d'euros en France en 2025 (Banque de France). Ce guide explique le circuit de vos données, ce que vous partagez, les risques chiffrés, et l'alternative : importer vos relevés CSV ou OFX sans connecter votre compte.
+
+## Comment fonctionne la connexion bancaire DSP2 en France
+
+La DSP2 — directive européenne sur les services de paiement 2 — encadre la connexion de compte : quand vous activez la liaison dans une application, un prestataire de services de paiement agréé ouvre un flux sécurisé avec votre banque après votre authentification forte (code, empreinte, validation bancaire). Ce prestataire récupère les données du compte : opérations, soldes, IBAN. L'application de budget s'appuie sur ce flux pour afficher votre budget. Ce circuit est légal, contrôlé par l'ACPR, et très utilisé : la grande majorité des apps de budget françaises fonctionnent ainsi. Le bon réflexe n'est pas la peur, mais la vérification : qui lit mes données, avec quel agrément, et sous quelles conditions ?
+
+## Ce que vous partagez vraiment quand vous connectez votre compte
+
+Concrètement, la connexion donne au prestataire un accès en lecture à votre historique d'opérations, vos soldes et votre IBAN, pour chaque banque que vous rattachez — et cet accès reste actif tant que vous ne le révoquez pas. Vous ne partagez jamais votre moyen de payer : la connexion utilisée par les applications de budget est en lecture seule, elle ne permet aucun virement ni prélèvement. Trois questions à se poser avant d'accepter : qui lit mes données (quelle société, quel agrément) ? quoi exactement (jusqu'où remonte l'historique, quels comptes) ? combien de temps (durée de conservation annoncée dans les conditions) ? Et une bonne habitude : vérifier où se trouve l'option de révocation, chez l'application et dans votre espace bancaire.
+
+## La fraude par manipulation : le risque chiffré de la Banque de France
+
+Le risque bancaire le plus lourd aujourd'hui ne passe ni par un pirate informatique ni par un agrégateur : il passe par vous. La fraude par manipulation — faux conseiller, faux SMS, faux lien — a atteint 516 millions d'euros en 2025, sur un total de 1,241 milliard d'euros de fraude aux moyens de paiement, d'après le rapport 2025 de l'Observatoire de la sécurité des moyens de paiement de la Banque de France. Autrement dit : la fraude cible les humains, pas les applications. Ses réflexes valent pour tout le monde, compte connecté ou non : ne jamais communiquer un code reçu par SMS, jamais de confirmation de paiement demandée au téléphone, et toujours rappeler sa banque sur le numéro officiel figurant sur votre carte.
+
+## Les risques moins visibles : conservation, profilage, dépendance
+
+Au-delà de la fraude, trois risques discrets méritent votre lecture des conditions d'utilisation. La conservation : vos opérations sont stockées chez le prestataire, souvent des années ; vérifiez où et combien de temps. Le profilage : certaines offres analysent vos données pour du conseil commercial ou les partagent avec des partenaires — cherchez les mots « partenaires commerciaux » et « publicité ». La dépendance : si l'application ferme, change d'offre ou si vous arrêtez de payer un abonnement, votre historique continu s'arrête avec elle, et vous repartez de zéro ailleurs. Aucun de ces risques n'est une fatalité : ce sont des lignes de contrat à lire. Un outil qui ne collecte rien, comme une application locale, n'expose à aucun d'entre eux.
+
+## L'alternative sans connexion : importer vos relevés CSV ou OFX
+
+Si vous préférez ne confier vos identifiants à personne, l'import de relevés donne un budget tout aussi précis. Le principe : téléchargez votre relevé au format CSV ou OFX depuis l'espace client de votre banque — un menu présent chez toutes les banques françaises en ligne — puis importez le fichier dans une application qui l'analyse dans votre navigateur. Chez Budget Dream, la détection automatique repère ensuite vos charges récurrentes, vos revenus et votre épargne, et projette votre année sur douze mois, pour autant de comptes que vous voulez — courant, joint, Livret A, PEL. Aucun identifiant transmis, aucune donnée sur un serveur, et une routine de cinq minutes par mois. C'est la méthode que propose Budget Dream, gratuite, aujourd'hui.
+
+## Connecter ou importer : que choisir selon votre situation
+
+Les deux choix sont légitimes, et le meilleur est celui que vous tiendrez dans le temps. Vous êtes à l'aise avec le numérique et voulez le confort maximal : la connexion DSP2 via une application qui s'appuie sur un prestataire agréé fait le travail, à condition de lire les conditions et de savoir révoquer l'accès. Vous êtes attaché à votre confidentialité, ou vous gérez des comptes sensibles : l'import de relevés sans liaison bancaire offre la même précision d'analyse avec des données qui restent chez vous. Dans les deux cas, le résultat dépend de votre routine : cinq minutes par mois à garder ses données à jour. Le plus important n'est pas la méthode, c'est de ne plus découvrir son budget après coup.
+
+## Budget Dream : sans connexion bancaire, vos données restent chez vous
+
+Budget Dream est une application web gratuite, en français, qui fonctionne dans votre navigateur — iPhone, Android, ordinateur — sans compte obligatoire. Elle n'utilise pas de connexion bancaire : vous importez vos relevés CSV ou OFX, elle détecte vos charges récurrentes, projette votre année, simule votre panier avant de payer, et vos données ne quittent jamais votre appareil. Si une connexion bancaire sécurisée via un prestataire agréé arrive un jour dans l'application, elle sera annoncée clairement — jamais ajoutée en silence. Essayez-la sur solaris2027.github.io/Budget-Dream — et challengez votre banquier avec un outil simple.
+
+## Questions fréquentes
+
+Q: La connexion bancaire DSP2 est-elle réglementée en France ?
+R: Oui. La directive européenne DSP2 impose des prestataires agréés, supervisés par l'ACPR, et une authentification forte. Un service de connexion non agréé est un signal d'alerte : vérifiez toujours l'agrément dans le registre public de l'ACPR avant de donner l'accès à vos comptes.
+Q: Une application de budget peut-elle prendre mon argent si je connecte mon compte ?
+R: Non. La connexion utilisée pour lire vos opérations est en lecture seule : elle ne permet aucun virement ni prélèvement. Le vrai risque actuel est la manipulation humaine — un faux conseiller qui vous fait valider un paiement — d'où les réflexes : jamais de code SMS communiqué, rappel de la banque sur son numéro officiel.
+Q: Comment vérifier qu'un prestataire de connexion est agréé ?
+R: L'ACPR, l'autorité française de supervision bancaire, publie en ligne le registre des prestataires agréés (acpr.banque-france.fr). Cherchez le nom exact de la société qui vous demande l'accès : si elle n'apparaît pas dans le registre, n'allez pas plus loin et signalez-la.
+Q: Comment révoquer l'accès après avoir connecté ma banque ?
+R: Deux endroits : dans l'application, l'option de suppression de compte ou de déconnexion bancaire ; et dans votre espace client bancaire, la gestion des accès accordés aux tiers. Changer votre mot de passe bancaire ne suffit pas toujours : la révocation officielle est le seul arrêt garanti.
+Q: Peut-on suivre son budget sans jamais connecter sa banque ?
+R: Oui, avec la même précision. Vous importez vos relevés CSV ou OFX (cinq minutes par mois), l'application détecte vos charges récurrentes, vos revenus et votre épargne, et projette votre année. C'est la méthode de Budget Dream : vos données restent sur votre appareil, et rien n'est jamais envoyé sur un serveur.
