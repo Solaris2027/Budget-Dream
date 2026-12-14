@@ -1,0 +1,45 @@
+TITRE: Comment importer vos relevés bancaires (CSV/OFX) sans liaison bancaire (2026)
+DESCRIPTION: Importez vos relevés CSV ou OFX dans une app budget sans connecter votre compte : tuto pas à pas, formats des banques françaises, comptes multiples (courant, Livret A, PEL) et routine de 5 minutes par mois.
+
+Importer vos relevés bancaires dans une app budget sans connecter votre compte se fait en quatre étapes : téléchargez le relevé au format CSV ou OFX depuis l'espace client de votre banque, ouvrez Budget Dream, sélectionnez le fichier et le compte, et laissez l'application l'analyser dans votre navigateur. Vos identifiants ne sont transmis à personne, aucune donnée n'est envoyée sur un serveur, et les doublons sont ignorés. La routine prend environ cinq minutes par mois. Voici le pas à pas, les formats des banques françaises, le rangement par compte (courant, joint, Livret A) et les erreurs à éviter.
+
+## Pourquoi importer ses relevés plutôt que connecter sa banque
+
+Importer un relevé donne le même résultat qu'une connexion automatique — vos vraies opérations, analysées automatiquement — sans confier vos identifiants à un tiers. C'est le meilleur des deux mondes : la précision des données réelles et la confidentialité de la saisie manuelle. Ce besoin de visibilité sans exposer son compte est très partagé : 38 % des ménages déclarent avoir été plus souvent « dans le rouge » au cours des douze derniers mois, selon une enquête CRÉDOC réalisée pour l'Observatoire de l'inclusion bancaire de la Banque de France (octobre 2023). Suivre son budget à partir de ses propres relevés, sans liaison bancaire, répond exactement à cette inquiétude : vous voyez tout, vous ne donnez rien.
+
+## Étape 1 : télécharger le relevé CSV ou OFX depuis votre banque
+
+Connectez-vous à l'espace client de votre banque, sur le site web ou dans l'application. Cherchez le menu « Téléchargements », « Relevés » ou « Documents » : toutes les banques françaises en ligne proposent l'export des relevés bancaires sous forme de fichier. Choisissez le format CSV (ou OFX si votre banque le propose), la période à exporter (un ou trois mois pour commencer), et le compte concerné. Un conseil qui simplifie tout : téléchargez un fichier par compte et par période — un fichier pour le compte courant, un fichier pour le Livret A, un fichier pour le PEL. Vous récupérez un petit fichier sur votre appareil, prêt à importer. Aucune donnée ne circule à cette étape : vous restez dans votre espace bancaire habituel.
+
+## Étapes 2 et 3 : importer le fichier dans Budget Dream et choisir le compte
+
+Ouvrez Budget Dream, onglet Banque, puis le bouton « Importer un relevé ». Sélectionnez le fichier téléchargé : l'analyse se fait entièrement dans votre navigateur, rien n'est envoyé sur un serveur. Au moment de l'import, vous choisissez maintenant le compte dans lequel ranger les opérations : Compte courant, compte joint, Livret A, PEL, ou le nom que vous voulez. Un relevé d'épargne s'importe exactement comme un relevé de compte courant : même fichier, même fenêtre, son propre compte. Une fois importées, les opérations peuvent être filtrées par compte, et vous pouvez télécharger un relevé CSV consolidé — tous comptes ou un seul. Vos identifiants bancaires ne sont jamais demandés : l'application ne les veut pas.
+
+## Étape 4 : la routine mensuelle et les doublons gérés tout seuls
+
+Importez un nouveau relevé chaque mois, ou chaque trimestre si vous préférez. Les opérations déjà connues sont reconnues automatiquement — même date, même montant, même libellé — et les doublons sont ignorés : vous ne compterez jamais deux fois la même dépense. À chaque import, la détection automatique repère ce qui se répète : charges récurrentes (loyer, eau, électricité, portable, abonnements), revenus récurrents (salaire, pension, prestations) et épargne récurrente (virements vers vos livrets). Cinq minutes par mois suffisent pour garder un budget à jour à partir de vos vrais relevés, sans jamais connecter votre banque. La projection annuelle et le reste à vivre se recalculent à chaque import.
+
+## CSV, OFX, QIF : les formats de relevés des banques françaises
+
+Trois formats existent dans les banques françaises. Le CSV est un tableau : il s'ouvre dans un tableur, avec une colonne date, une colonne libellé, une colonne montant. L'OFX est le format standard des logiciels financiers, proposé par la plupart des banques en ligne. Le QIF est un format plus ancien, encore utilisé par certaines banques. Budget Dream lit les trois, avec les particularités françaises : séparateurs point-virgule ou virgule, dates au format jj/mm/aaaa ou ISO, montants écrits « 1 234,56 € », encodages UTF-8 et Latin-1. L'import de relevés PDF et de relevés papier photographiés est en préparation ; en attendant, l'export CSV de votre espace client fait le travail en deux minutes.
+
+## Les trois erreurs à éviter quand on importe ses relevés
+
+Première erreur : essayer d'importer un PDF brut. L'app ne lit pas encore le PDF — repassez par l'export CSV de votre banque, c'est deux minutes. Deuxième erreur : tout importer d'un coup sur plusieurs années et plusieurs comptes mélangés. Commencez par trois mois de relevés, un fichier par compte : la détection des charges récurrentes y suffira, et le rangement sera propre dès le départ. Troisième erreur : oublier de choisir le compte au moment de l'import. Les opérations se rangent alors dans le compte courant par défaut — vous pouvez les corriger après, mais autant ranger chaque relevé dans son compte dès la fenêtre d'import. Avec ces trois réflexes, l'import se déroule sans surprise.
+
+## Budget Dream : vos relevés deviennent un budget, sans connecter votre compte
+
+Budget Dream est une application web gratuite, en français, qui fonctionne directement dans le navigateur — iPhone, Android, ordinateur — sans installation et sans compte obligatoire. Elle importe vos relevés CSV, OFX et QIF sans jamais demander vos identifiants bancaires, range vos opérations par compte, détecte vos charges et revenus récurrents, projette votre année sur douze mois et simule votre panier de courses avant de payer. Vos données restent sur votre appareil : elles ne quittent jamais votre téléphone. Essayez-la sur solaris2027.github.io/Budget-Dream — et challengez votre banquier avec un outil simple.
+
+## Questions fréquentes
+
+Q: Quelle est la différence entre un relevé CSV et un relevé OFX ?
+R: Les deux contiennent les mêmes opérations. Le CSV est un tableau, lisible dans un tableur ; l'OFX est le format standard des logiciels financiers. Choisissez simplement le format que votre banque propose dans son menu Téléchargements : Budget Dream lit le CSV, l'OFX et le QIF.
+Q: Puis-je importer le relevé de mon Livret A ou de mon PEL ?
+R: Oui. Au moment de l'import, vous choisissez le compte dans lequel ranger les opérations : compte courant, compte joint, Livret A, PEL ou un nom libre. Chaque relevé d'épargne se traite exactement comme un relevé courant, et vous pouvez filtrer les opérations par compte ensuite.
+Q: Puis-je importer un relevé PDF ou une photo de relevé papier ?
+R: Pas encore. L'application lit aujourd'hui les exports CSV, OFX et QIF téléchargés depuis votre espace bancaire. L'import de PDF et la photo de relevé papier sont en préparation. En attendant, l'export CSV de votre banque prend deux minutes.
+Q: Mes données bancaires sont-elles envoyées quelque part ?
+R: Non. Le fichier importé est analysé directement dans votre navigateur et rien n'est envoyé sur un serveur. Vos opérations, vos montants et vos réglages restent stockés sur votre appareil. Effacer les données de navigation efface tout, sans trace ailleurs.
+Q: À quelle fréquence dois-je importer mes relevés ?
+R: Une fois par mois suffit pour un budget à jour, environ cinq minutes. Vous pouvez importer plus souvent ou par trimestre : les doublons sont ignorés dans tous les cas, et la projection annuelle se recalcule à chaque import.
